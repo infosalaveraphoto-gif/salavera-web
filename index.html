@@ -102,7 +102,7 @@ h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-h
  <div class="wrap">
   <div class="kicker">Daniel Salavera · Madrid</div>
   <h1>Director de fotografía.</h1>
-  <p>Videoclips, campañas y retratos para artistas y marcas. Más de 8 años detrás de la cámara.</p>
+  <p>Videoclips, campañas y retratos para artistas y marcas. Más de 100 videoclips y más de 330 millones de visualizaciones.</p>
   <div class="cta">
    <a class="btn solid" href="#trabajo">Ver trabajo</a>
    <a class="btn" href="#contacto">Cuéntame tu proyecto</a>
@@ -151,25 +151,64 @@ h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-h
 
 <style>
 #videoclips{background:var(--carbon2)}
-.clips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,22px)}
-.clip{display:flex;flex-direction:column;gap:10px}
+.vhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;margin-bottom:36px}
+.vhead h2{font-size:clamp(36px,5vw,64px)}
+.vstats{display:flex;gap:clamp(20px,3vw,40px)}
+.vstats div{text-align:right}
+.vstats b{display:block;font-family:'Archivo Black';font-size:clamp(34px,4.4vw,56px);line-height:1;color:var(--oxido)}
+.vstats span{font-size:13px;color:var(--soft)}
+.sub{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin:0 0 16px}
+.sub h3{font-size:clamp(20px,2.2vw,26px)}
+.sub small{color:var(--soft);font-size:13px}
+.top6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,22px)}
+.top6 .clip:first-child{grid-column:span 2;grid-row:span 2}
+.top6 .clip:first-child p{font-size:20px}
+.clip{display:flex;flex-direction:column;gap:10px;min-width:0}
 .frame{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;border:0;padding:0;cursor:pointer;width:100%}
 .frame img{width:100%;height:100%;object-fit:cover;transition:transform .6s,opacity .3s;opacity:.86}
 .frame:hover img{transform:scale(1.04);opacity:1}
 .frame .play{position:absolute;inset:0;display:grid;place-items:center}
-.frame .play span{width:64px;height:64px;border-radius:50%;background:var(--oxido);display:grid;place-items:center;box-shadow:0 8px 30px rgba(0,0,0,.4);transition:transform .2s}
+.frame .play span{width:56px;height:56px;border-radius:50%;background:var(--oxido);display:grid;place-items:center;box-shadow:0 8px 30px rgba(0,0,0,.4);transition:transform .2s}
 .frame:hover .play span{transform:scale(1.08)}
+.frame .rank{position:absolute;left:10px;top:10px;font:400 14px 'Archivo Black';background:var(--marfil);color:var(--carbon);padding:4px 9px}
 .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .clip p{margin:0;font-weight:600;font-size:15px;line-height:1.35}
-.more{margin-top:36px;color:var(--soft)}
-@media(max-width:900px){.clips{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.clips{grid-template-columns:minmax(0,1fr)}}
+.clip .vm{font-size:13px;color:var(--soft);display:flex;gap:10px}
+.clip .vm b{color:var(--marfil);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:64px 0 14px;padding-top:36px;border-top:1px solid var(--line)}
+.tools input,.tools select{min-height:46px;border-radius:999px;border:1px solid var(--line);background:var(--carbon);color:var(--marfil);font:500 16px 'Archivo';padding:0 18px}
+.tools input{flex:1 1 260px}
+.tools select{flex:0 0 auto;cursor:pointer}
+.achips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.achips button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--marfil);font:600 13px 'Archivo';cursor:pointer}
+.achips button[aria-pressed=true]{background:var(--marfil);color:var(--carbon)}
+.achips button span{opacity:.6;margin-left:4px}
+.all{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 14px}
+.all .play span{width:44px;height:44px}
+.all .clip p{font-size:14px}
+.count{color:var(--soft);font-size:14px;margin:0 0 18px}
+.moreb{display:flex;justify-content:center;margin-top:32px}
+.empty{grid-column:1/-1;color:var(--soft);padding:24px 0}
+@media(max-width:1000px){.all{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){.vhead{grid-template-columns:minmax(0,1fr)}.vstats div{text-align:left}.top6{grid-template-columns:repeat(2,minmax(0,1fr))}.all{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.top6{grid-template-columns:minmax(0,1fr)}.top6 .clip:first-child{grid-column:auto;grid-row:auto}.all{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="band" id="videoclips">
  <div class="wrap">
-  <div class="head"><div><div class="kicker">Videoclips</div><h2>Música en movimiento</h2></div></div>
-  <div class="clips" id="clips"></div>
-  <p class="more">Una selección de más de 100 videoclips en los que he trabajado.</p>
+  <div class="vhead">
+   <div><div class="kicker">Videoclips</div><h2>Música en movimiento</h2></div>
+   <div class="vstats"><div><b id="vTotal">—</b><span>visualizaciones en YouTube</span></div><div><b id="vCount">—</b><span>videoclips</span></div></div>
+  </div>
+  <div class="sub"><h3>Los más vistos</h3><small id="vDate"></small></div>
+  <div class="top6" id="top6"></div>
+  <div class="tools">
+   <input id="vq" type="search" placeholder="Buscar artista o canción" aria-label="Buscar videoclip por artista o canción">
+   <select id="vsort" aria-label="Ordenar videoclips"><option value="views">Más vistos</option><option value="new">Más recientes</option><option value="az">Artista (A-Z)</option></select>
+  </div>
+  <div class="achips" id="achips" role="group" aria-label="Filtrar por artista"></div>
+  <p class="count" id="vcount"></p>
+  <div class="all" id="all"></div>
+  <div class="moreb"><button class="btn" id="vmore">Ver más videoclips</button></div>
  </div>
 </section>
 
@@ -300,6 +339,7 @@ footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:2
 </div>
 
 <script src="data.js"></script>
+<script src="clips.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -361,8 +401,34 @@ const route=()=>{const h=location.hash;if(h.startsWith('#p-'))openProj(h.slice(3
 addEventListener('hashchange',()=>{nav.classList.remove('open');burger.setAttribute('aria-expanded',false);route()});if(location.hash.startsWith('#p-'))route();
 
 // Videoclips
-$('#clips').innerHTML=CLIPS.map(([id,t])=>`<div class="clip"><button class="frame" data-id="${esc(id)}" aria-label="Reproducir ${esc(t)}"><img src="https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg" alt="" loading="lazy"><span class="play"><span><svg width="22" height="22" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span></button><p>${esc(t)}</p></div>`).join('');
-$('#clips').addEventListener('click',e=>{const f=e.target.closest('.frame');if(!f||f.querySelector('iframe'))return;f.insertAdjacentHTML('beforeend',`<iframe src="https://www.youtube-nocookie.com/embed/${esc(f.dataset.id)}?autoplay=1" title="Videoclip" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`)});
+const fmt=n=>n>=1e6?(n/1e6).toLocaleString('es-ES',{maximumFractionDigits:n>=1e7?0:1})+' M':n>=1e3?Math.round(n/1e3)+' mil':String(n);
+const V=ALL_CLIPS.map(([id,a,t,v,y])=>({id,a,t,v,y}));
+const total=V.reduce((x,c)=>x+c.v,0);
+$('#vTotal').textContent=fmt(total);$('#vCount').textContent=V.length;$('#vDate').textContent='Datos de YouTube, '+VIEWS_DATE;
+const byViews=[...V].sort((a,b)=>b.v-a.v);
+const playIco='<span class="play"><span><svg width="20" height="20" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span>';
+const card=(c,rank,big)=>`<div class="clip"><button class="frame" data-id="${esc(c.id)}" aria-label="Reproducir ${esc(c.t)}"><img src="https://i.ytimg.com/vi/${esc(c.id)}/${big?'hqdefault':'mqdefault'}.jpg" alt="" loading="lazy">${rank?`<span class="rank">#${rank}</span>`:''}${playIco}</button><p>${esc(c.t)}</p><div class="vm"><span><b>${fmt(c.v)}</b> visualizaciones</span><span>${c.y}</span></div></div>`;
+$('#top6').innerHTML=byViews.slice(0,6).map((c,i)=>card(c,i+1,true)).join('');
+const artists={};V.forEach(c=>{artists[c.a]=(artists[c.a]||0)+c.v});
+const topA=Object.entries(artists).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
+const nClips=a=>V.filter(c=>c.a===a).length;
+let vArtist='',vShown=24;
+$('#achips').innerHTML=`<button data-a="" aria-pressed="true">Todos</button>`+topA.map(a=>`<button data-a="${esc(a)}" aria-pressed="false">${esc(a)}<span>${nClips(a)}</span></button>`).join('');
+const renderAll=()=>{
+ const q=$('#vq').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const sort=$('#vsort').value;
+ let list=V.filter(c=>(!vArtist||c.a===vArtist)&&(!q||c.t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)));
+ list.sort(sort==='new'?(a,b)=>b.y-a.y||b.v-a.v:sort==='az'?(a,b)=>a.a.localeCompare(b.a,'es')||b.v-a.v:(a,b)=>b.v-a.v);
+ $('#vcount').textContent=list.length===V.length?`Los ${V.length} videoclips`:`${list.length} de ${V.length} videoclips`;
+ $('#all').innerHTML=list.length?list.slice(0,vShown).map(c=>card(c,0,false)).join(''):'<p class="empty">No hay ningún videoclip con esa búsqueda.</p>';
+ $('#vmore').parentElement.style.display=list.length>vShown?'':'none';
+};
+$('#vq').addEventListener('input',()=>{vShown=24;renderAll()});
+$('#vsort').addEventListener('change',()=>{vShown=24;renderAll()});
+$('#achips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vArtist=b.dataset.a;vShown=24;document.querySelectorAll('#achips button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAll()});
+$('#vmore').addEventListener('click',()=>{vShown+=24;renderAll()});
+renderAll();
+$('#videoclips').addEventListener('click',e=>{const f=e.target.closest('.frame');if(!f||f.querySelector('iframe'))return;f.insertAdjacentHTML('beforeend',`<iframe src="https://www.youtube-nocookie.com/embed/${esc(f.dataset.id)}?autoplay=1" title="Videoclip" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`)});
 
 // Portadas
 $('#covers').innerHTML=SPOTIFY.map(s=>`<iframe src="https://open.spotify.com/embed/${esc(s)}?utm_source=generator&theme=0" loading="lazy" allow="encrypted-media" title="Portada en Spotify"></iframe>`).join('');

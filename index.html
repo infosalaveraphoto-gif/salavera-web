@@ -357,7 +357,7 @@ const closeProj=()=>{proj.classList.remove('open');document.body.style.overflow=
 $('#pClose').addEventListener('click',()=>{location.hash=lastHash});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&proj.classList.contains('open'))location.hash=lastHash});
 const route=()=>{const h=location.hash;if(h.startsWith('#p-'))openProj(h.slice(3));else{if(h)lastHash=h==='#inicio'?'#trabajo':h;closeProj()}};
-addEventListener('hashchange',route);if(location.hash.startsWith('#p-'))route();
+addEventListener('hashchange',()=>{nav.classList.remove('open');burger.setAttribute('aria-expanded',false);route()});if(location.hash.startsWith('#p-'))route();
 
 // Videoclips
 $('#clips').innerHTML=CLIPS.map(([id,t])=>`<div class="clip"><button class="frame" data-id="${esc(id)}" aria-label="Reproducir ${esc(t)}"><img src="https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg" alt="" loading="lazy"><span class="play"><span><svg width="22" height="22" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span></button><p>${esc(t)}</p></div>`).join('');

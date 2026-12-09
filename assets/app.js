@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=window.BASE||'';
-const P=(typeof PROJECTS!=='undefined'?PROJECTS:[]).map(([slug,t,y,cat,cover,gal,vid])=>({slug,t,y,cat,cover:CDN+cover,gal:gal.map(g=>CDN+g),vid}));
+const P=(typeof PROJECTS!=='undefined'?PROJECTS:[]).map(([slug,t,y,cat,cover,gal,vid,cats],i)=>({slug,t,y,cat,cover:CDN+cover,gal:gal.map(g=>CDN+g),vid,cats:cats||[cat],i}));
 const bySlug=Object.fromEntries(P.map(p=>[p.slug,p]));
 const fmt=n=>n>=1e6?(n/1e6).toLocaleString('es-ES',{maximumFractionDigits:n>=1e7?0:1})+' M':n>=1e3?Math.round(n/1e3)+' mil':String(n);
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -39,10 +39,10 @@ const grid=$('#grid');
 if(grid){
  const pick=grid.dataset.pick?grid.dataset.pick.split(','):null;
  let filter='todo';
- const render=()=>{const l=pick?pick.map(s=>bySlug[s]).filter(Boolean):P.filter(p=>filter==='todo'||p.cat===filter);grid.innerHTML=l.map(cardHTML).join('');watch()};
+ const render=()=>{const l=pick?pick.map(s=>bySlug[s]).filter(Boolean):P.filter(p=>filter==='todo'||p.cats.includes(filter)).sort((a,b)=>b.y-a.y||a.i-b.i);grid.innerHTML=l.map(cardHTML).join('');const wc=$('#wcount');if(wc)wc.textContent=filter==='todo'?`${l.length} proyectos`:`${l.length} proyectos de ${CATS[filter].toLowerCase()}`;watch()};
  const chips=$('#chips');
  if(chips){
-  const cnt=k=>k==='todo'?P.length:P.filter(p=>p.cat===k).length;
+  const cnt=k=>k==='todo'?P.length:P.filter(p=>p.cats.includes(k)).length;
   chips.innerHTML=[['todo','Todo'],...Object.entries(CATS)].map(([k,l])=>`<button data-k="${k}" aria-pressed="false">${esc(l)}<span>${cnt(k)}</span></button>`).join('');
   const set=k=>{filter=CATS[k]?k:'todo';$$('#chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===filter));render()};
   chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;history.replaceState(null,'',b.dataset.k==='todo'?location.pathname:'#'+b.dataset.k);set(b.dataset.k)});
@@ -50,13 +50,16 @@ if(grid){
  } else render();
 }
 
+// Galerías largas: se muestran por tandas
+const galBox=$('.gal');
+if(galBox){const im=[...galBox.querySelectorAll('img')],STEP=24;if(im.length>STEP){let shown=STEP;im.forEach((x,k)=>{if(k>=STEP)x.hidden=true});const b=document.createElement('button');b.className='btn';b.style.cssText='display:flex;margin:24px auto 0';const upd=()=>{b.textContent=`Ver más fotos (${im.length-shown} restantes)`;b.hidden=shown>=im.length};upd();b.onclick=()=>{im.slice(shown,shown+STEP).forEach(x=>x.hidden=false);shown+=STEP;upd()};galBox.after(b)}}
 // Visor de fotos
 const gal=$$('.gal img');
 if(gal.length){
  const lb=document.createElement('div');lb.className='lb';lb.setAttribute('role','dialog');lb.setAttribute('aria-modal','true');lb.setAttribute('aria-label','Visor de fotos');
  lb.innerHTML='<img alt=""><button class="x" aria-label="Cerrar">✕</button><button class="pv" aria-label="Foto anterior">‹</button><button class="nx" aria-label="Foto siguiente">›</button><div class="n"></div>';
  document.body.appendChild(lb);let i=0;
- const show=k=>{i=(k+gal.length)%gal.length;lb.querySelector('img').src=gal[i].src;lb.querySelector('img').alt=gal[i].alt;lb.querySelector('.n').textContent=(i+1)+' / '+gal.length};
+ const show=k=>{i=(k+gal.length)%gal.length;gal[i].hidden=false;lb.querySelector('img').src=gal[i].src;lb.querySelector('img').alt=gal[i].alt;lb.querySelector('.n').textContent=(i+1)+' / '+gal.length};
  const close=()=>{lb.classList.remove('open');document.body.style.overflow=''};
  gal.forEach((g,k)=>{g.style.cursor='zoom-in';g.addEventListener('click',()=>{show(k);lb.classList.add('open');document.body.style.overflow='hidden';lb.querySelector('.x').focus()})});
  lb.querySelector('.x').onclick=close;lb.querySelector('.pv').onclick=()=>show(i-1);lb.querySelector('.nx').onclick=()=>show(i+1);

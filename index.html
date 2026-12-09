@@ -186,8 +186,13 @@ h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-h
 .all{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 14px}
 .all .play span{width:44px;height:44px}
 .all .clip p{font-size:14px}
-.count{color:var(--soft);font-size:14px;margin:0 0 18px}
-.moreb{display:flex;justify-content:center;margin-top:32px}
+.count{color:var(--soft);font-size:14px;margin:0 0 18px;scroll-margin-top:90px}
+.pager{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:36px}
+.pager button{min-width:44px;height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--marfil);font:700 15px 'Archivo';cursor:pointer}
+.pager button[aria-current=page]{background:var(--oxido);border-color:var(--oxido)}
+.pager button:disabled{opacity:.3;cursor:default}
+.pager button:not(:disabled):not([aria-current=page]):hover{border-color:var(--marfil)}
+.pager .info{width:100%;text-align:center;color:var(--soft);font-size:13px;margin-top:6px}
 .empty{grid-column:1/-1;color:var(--soft);padding:24px 0}
 @media(max-width:1000px){.all{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:820px){.vhead{grid-template-columns:minmax(0,1fr)}.vstats div{text-align:left}.top6{grid-template-columns:repeat(2,minmax(0,1fr))}.all{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -208,7 +213,7 @@ h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-h
   <div class="achips" id="achips" role="group" aria-label="Filtrar por artista"></div>
   <p class="count" id="vcount"></p>
   <div class="all" id="all"></div>
-  <div class="moreb"><button class="btn" id="vmore">Ver más videoclips</button></div>
+  <nav class="pager" id="pager" aria-label="Páginas de videoclips"></nav>
  </div>
 </section>
 
@@ -412,21 +417,24 @@ $('#top6').innerHTML=byViews.slice(0,6).map((c,i)=>card(c,i+1,true)).join('');
 const artists={};V.forEach(c=>{artists[c.a]=(artists[c.a]||0)+c.v});
 const topA=Object.entries(artists).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
 const nClips=a=>V.filter(c=>c.a===a).length;
-let vArtist='',vShown=24;
+let vArtist='',vPage=1;const PER=12;
 $('#achips').innerHTML=`<button data-a="" aria-pressed="true">Todos</button>`+topA.map(a=>`<button data-a="${esc(a)}" aria-pressed="false">${esc(a)}<span>${nClips(a)}</span></button>`).join('');
 const renderAll=()=>{
  const q=$('#vq').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const sort=$('#vsort').value;
  let list=V.filter(c=>(!vArtist||c.a===vArtist)&&(!q||c.t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)));
  list.sort(sort==='new'?(a,b)=>b.y-a.y||b.v-a.v:sort==='az'?(a,b)=>a.a.localeCompare(b.a,'es')||b.v-a.v:(a,b)=>b.v-a.v);
+ const pages=Math.max(1,Math.ceil(list.length/PER));if(vPage>pages)vPage=pages;
+ const from=(vPage-1)*PER;
  $('#vcount').textContent=list.length===V.length?`Los ${V.length} videoclips`:`${list.length} de ${V.length} videoclips`;
- $('#all').innerHTML=list.length?list.slice(0,vShown).map(c=>card(c,0,false)).join(''):'<p class="empty">No hay ningún videoclip con esa búsqueda.</p>';
- $('#vmore').parentElement.style.display=list.length>vShown?'':'none';
+ $('#all').innerHTML=list.length?list.slice(from,from+PER).map(c=>card(c,0,false)).join(''):'<p class="empty">No hay ningún videoclip con esa búsqueda.</p>';
+ let nums=[];for(let i=1;i<=pages;i++)nums.push(`<button data-p="${i}" ${i===vPage?'aria-current="page"':''} aria-label="Página ${i}">${i}</button>`);
+ $('#pager').innerHTML=pages>1?`<button data-p="${vPage-1}" ${vPage===1?'disabled':''} aria-label="Página anterior">‹</button>${nums.join('')}<button data-p="${vPage+1}" ${vPage===pages?'disabled':''} aria-label="Página siguiente">›</button><span class="info">Mostrando ${from+1}–${Math.min(from+PER,list.length)} de ${list.length}</span>`:'';
 };
-$('#vq').addEventListener('input',()=>{vShown=24;renderAll()});
-$('#vsort').addEventListener('change',()=>{vShown=24;renderAll()});
-$('#achips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vArtist=b.dataset.a;vShown=24;document.querySelectorAll('#achips button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAll()});
-$('#vmore').addEventListener('click',()=>{vShown+=24;renderAll()});
+$('#vq').addEventListener('input',()=>{vPage=1;renderAll()});
+$('#vsort').addEventListener('change',()=>{vPage=1;renderAll()});
+$('#achips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vArtist=b.dataset.a;vPage=1;document.querySelectorAll('#achips button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAll()});
+$('#pager').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;vPage=+b.dataset.p;renderAll();$('#vcount').scrollIntoView({behavior:'smooth',block:'start'})});
 renderAll();
 $('#videoclips').addEventListener('click',e=>{const f=e.target.closest('.frame');if(!f||f.querySelector('iframe'))return;f.insertAdjacentHTML('beforeend',`<iframe src="https://www.youtube-nocookie.com/embed/${esc(f.dataset.id)}?autoplay=1" title="Videoclip" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`)});
 

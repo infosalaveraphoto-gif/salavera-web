@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SALAVERA · Director de fotografía en Madrid</title>
+<meta name="description" content="Daniel Salavera, director de fotografía y fotógrafo en Madrid. Videoclips, campañas para marcas, retratos de artistas, portadas y bodas.">
+<meta property="og:title" content="SALAVERA · Director de fotografía en Madrid">
+<meta property="og:description" content="Videoclips, campañas y retratos para artistas y marcas.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#282723">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="favicon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cine de autor con descaro de calle; poco texto, mucha imagen.
+   IDEA: la web se comporta como una claqueta / bobina de película: fotogramas, créditos y sello.
+   PICTURE: tu propio trabajo a sangre, en crossfade lento con grano.
+   COLOUR+TYPE: carbón #282723 domina, marfil #E8DCC5 para texto y logo, óxido #AA4A36 como acento. Archivo Black + Archivo.
+   LAYOUT: bandas a sangre, contenido máx. 1240px, todo apila por debajo de 600px. */
+:root{--carbon:#282723;--carbon2:#1d1c19;--marfil:#E8DCC5;--oxido:#AA4A36;--kraft:#B1855E;--tabaco:#563C2C;--mostaza:#EAB948;--line:rgba(232,220,197,.16);--soft:rgba(232,220,197,.68)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--carbon);color:var(--marfil);font:16px/1.6 'Archivo',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%}
+h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-height:1.04;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(64px,9vw,128px) 0}
+.kicker{font-weight:700;font-stretch:115%;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:var(--kraft)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid var(--marfil);transition:background .2s,color .2s,border-color .2s;cursor:pointer;background:none;color:var(--marfil);font-family:inherit}
+.btn:hover{background:var(--marfil);color:var(--carbon)}
+.btn.solid{background:var(--oxido);border-color:var(--oxido);color:var(--marfil)}
+.btn.solid:hover{background:var(--marfil);border-color:var(--marfil);color:var(--carbon)}
+:focus-visible{outline:2px solid var(--mostaza);outline-offset:3px}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.14;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,backdrop-filter .3s}
+.top.solid{background:rgba(29,28,25,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px}
+.logo{display:flex;align-items:flex-start;gap:5px;text-decoration:none}
+.logo svg{display:block}
+.nav{display:flex;align-items:center;gap:clamp(14px,2.4vw,32px)}
+.nav a{text-decoration:none;font-weight:600;font-size:15px;opacity:.82}
+.nav a:hover{opacity:1}
+.nav .btn{min-height:42px;padding:0 18px;opacity:1}
+.burger{display:none;width:44px;height:44px;border:0;background:none;color:var(--marfil);cursor:pointer}
+@media(max-width:820px){
+ .burger{display:block}
+ .nav{position:fixed;inset:72px 0 auto;flex-direction:column;align-items:flex-start;gap:6px;padding:20px max(5vw,18px) 28px;background:var(--carbon2);border-bottom:1px solid var(--line);transform:translateY(-120%);transition:transform .3s}
+ .nav.open{transform:none}
+ .nav a{font-size:22px;font-family:'Archivo Black';padding:6px 0}
+ .nav .btn{margin-top:10px;font-family:'Archivo';font-size:16px}
+}
+</style>
+<header class="top" id="top">
+ <div class="wrap">
+  <a class="logo" href="#inicio" aria-label="SALAVERA, inicio">
+   <svg viewBox="0 0 1966 300" width="150" height="23" aria-hidden="true"><path fill="#E8DCC5" fill-rule="evenodd" d="M293,81 L291,72 L289,65 L286,57 L283,51 L278,44 L273,38 L267,32 L260,27 L252,23 L244,18 L236,14 L226,11 L217,8 L207,6 L196,4 L186,2 L174,1 L163,0 L150,0 L138,0 L126,1 L115,2 L104,4 L93,6 L83,8 L73,11 L64,14 L55,18 L46,23 L38,27 L31,33 L25,38 L20,45 L15,51 L12,59 L9,66 L7,75 L6,83 L5,93 L5,99 L6,105 L7,111 L8,116 L10,122 L12,127 L15,132 L18,136 L21,140 L24,144 L28,148 L32,151 L37,155 L41,158 L45,160 L50,163 L55,165 L59,168 L64,170 L70,171 L75,173 L80,175 L86,176 L92,178 L99,179 L105,181 L112,182 L120,184 L127,186 L135,187 L141,188 L147,189 L153,191 L158,192 L163,193 L167,194 L171,195 L175,196 L179,197 L182,198 L184,199 L187,201 L189,202 L191,203 L192,205 L194,206 L195,208 L195,210 L196,212 L196,214 L196,216 L195,218 L195,220 L194,222 L193,224 L191,225 L190,227 L188,228 L186,229 L183,230 L180,230 L178,231 L175,232 L172,232 L168,232 L165,233 L162,233 L158,233 L154,233 L150,233 L145,233 L140,233 L136,233 L131,232 L127,232 L123,231 L120,230 L117,229 L114,227 L111,226 L109,224 L106,223 L104,220 L103,218 L101,215 L100,212 L99,209 L99,205 L98,201 L98,197 L0,197 L0,208 L2,218 L4,228 L7,237 L11,246 L15,253 L21,260 L27,267 L34,272 L42,277 L51,282 L60,285 L70,289 L81,292 L93,294 L105,296 L117,298 L131,299 L145,300 L160,300 L173,300 L185,299 L196,298 L208,296 L218,294 L228,291 L238,288 L240,287 L302,196 L302,193 L301,187 L300,182 L299,177 L297,172 L295,167 L293,163 L290,158 L287,155 L283,151 L279,147 L275,144 L271,141 L267,138 L263,136 L258,133 L254,131 L249,129 L244,127 L239,125 L234,124 L228,122 L223,121 L217,119 L210,118 L204,116 L197,115 L190,113 L183,112 L175,110 L168,109 L162,108 L156,107 L151,106 L146,105 L141,103 L137,102 L133,101 L130,100 L126,99 L124,98 L121,97 L119,95 L117,94 L115,92 L114,90 L113,88 L112,86 L112,84 L111,82 L112,81 L112,79 L112,78 L113,76 L114,75 L115,73 L117,72 L118,71 L120,70 L122,69 L125,68 L127,67 L130,66 L133,65 L136,65 L139,64 L143,64 L146,63 L150,63 L154,63 L158,63 L162,64 L166,64 L169,65 L173,65 L176,66 L178,67 L181,69 L183,70 L186,72 L188,73 L189,75 L191,77 L192,79 L193,81 L194,83 L195,85 L196,88 L196,90 L196,93 L196,94 L293,94 L293,89Z M334,300 L368,250 L460,250 L460,300 L542,300 L542,0 L447,0 L242,300Z M460,205 L399,205 L460,116Z M631,228 L631,0 L553,0 L553,300 L672,300 L721,228Z M775,300 L809,250 L901,250 L901,300 L983,300 L983,0 L888,0 L683,300Z M901,205 L840,205 L901,116Z M994,0 L1082,0 L1120,190 L1158,0 L1246,0 L1192,300 L1048,300Z M1257,0 L1453,0 L1453,70 L1335,70 L1335,116 L1441,116 L1441,184 L1335,184 L1335,230 L1455,230 L1455,300 L1257,300Z M1546,300 L1546,220 L1568,220 L1624,300 L1655,300 L1696,241 L1648,210 L1657,207 L1664,203 L1672,198 L1678,193 L1685,187 L1690,181 L1695,174 L1700,167 L1703,159 L1707,150 L1709,141 L1711,131 L1712,121 L1712,110 L1712,96 L1710,82 L1707,70 L1703,58 L1699,48 L1693,38 L1686,30 L1678,22 L1669,15 L1659,10 L1647,6 L1635,3 L1622,1 L1608,0 L1466,0 L1466,300Z M1600,66 L1605,67 L1610,68 L1614,70 L1618,72 L1621,75 L1624,78 L1626,82 L1628,86 L1630,90 L1631,94 L1632,99 L1632,105 L1632,110 L1632,115 L1632,121 L1631,125 L1630,130 L1628,134 L1626,137 L1624,141 L1621,144 L1618,146 L1614,148 L1610,150 L1605,151 L1600,152 L1594,152 L1546,152 L1546,66 L1594,66Z M1758,300 L1792,250 L1884,250 L1884,300 L1966,300 L1966,0 L1871,0 L1666,300Z M1884,205 L1823,205 L1884,116Z"/></svg>
+   <svg viewBox="-240 -150 480 300" width="22" height="14" aria-hidden="true"><ellipse rx="229" ry="139" fill="none" stroke="#AA4A36" stroke-width="22"/><path fill="#AA4A36" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>
+  </a>
+  <button class="burger" id="burger" aria-label="Abrir menú" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 8h20M3 18h20" stroke="currentColor" stroke-width="2"/></svg></button>
+  <nav class="nav" id="nav">
+   <a href="#trabajo">Trabajo</a>
+   <a href="#videoclips">Videoclips</a>
+   <a href="#sobre-mi">Sobre mí</a>
+   <a href="#contacto">Contacto</a>
+   <a class="btn solid" href="https://wa.me/34608408012?text=Hola%20Daniel%2C%20quiero%20hablarte%20de%20un%20proyecto" target="_blank" rel="noopener">Hablemos</a>
+  </nav>
+ </div>
+</header>
+
+<style>
+.hero{position:relative;min-height:100svh;display:grid;align-items:end;overflow:hidden;background:var(--carbon2)}
+.slides{position:absolute;inset:0}
+.slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.08);transition:opacity 1.6s ease,transform 7s linear}
+.slides img.on{opacity:1;transform:scale(1)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(29,28,25,.55) 0%,rgba(29,28,25,.05) 30%,rgba(29,28,25,.35) 60%,rgba(29,28,25,.94) 100%)}
+.hero .wrap{position:relative;z-index:2;width:100%;padding-bottom:clamp(36px,6vw,72px)}
+.hero h1{font-size:clamp(40px,7.4vw,104px);max-width:12ch;letter-spacing:-.01em}
+.hero p{font-size:clamp(17px,1.6vw,20px);max-width:46ch;color:var(--soft);margin:18px 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.credit{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-top:clamp(36px,6vw,64px);padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+.credit b{color:var(--marfil);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.dots{display:flex;gap:6px}
+.dots button{width:28px;height:28px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+.dots button::before{content:"";width:18px;height:2px;background:var(--marfil);opacity:.35;transition:opacity .3s,width .3s}
+.dots button.on::before{opacity:1;width:26px}
+</style>
+<section class="hero" id="inicio" aria-label="Portada">
+ <div class="slides" id="slides"></div>
+ <div class="grain"></div>
+ <div class="wrap">
+  <div class="kicker">Daniel Salavera · Madrid</div>
+  <h1>Director de fotografía.</h1>
+  <p>Videoclips, campañas y retratos para artistas y marcas. Más de 8 años detrás de la cámara.</p>
+  <div class="cta">
+   <a class="btn solid" href="#trabajo">Ver trabajo</a>
+   <a class="btn" href="#contacto">Cuéntame tu proyecto</a>
+  </div>
+  <div class="credit"><span>En pantalla: <b id="nowTitle">—</b> <span id="nowYear"></span></span><div class="dots" id="dots"></div></div>
+ </div>
+</section>
+
+<style>
+.marquee{overflow:hidden;border-block:1px solid var(--line);background:var(--carbon2);padding:22px 0}
+.track{display:flex;width:max-content;animation:roll 48s linear infinite}
+.track span{font-family:'Archivo Black';font-size:clamp(20px,2.6vw,32px);white-space:nowrap;padding-right:40px;color:var(--marfil)}
+.track i{font-style:normal;color:var(--oxido);padding-right:40px;font-size:clamp(20px,2.6vw,32px)}
+@keyframes roll{to{transform:translateX(-50%)}}
+</style>
+<div class="marquee" aria-label="Artistas y marcas con los que he trabajado"><div class="track" id="track"></div></div>
+
+<style>
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:32px}
+.head h2{font-size:clamp(36px,5vw,64px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--marfil);font:600 14px 'Archivo';cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--marfil);color:var(--carbon);border-color:var(--marfil)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.2vw,16px)}
+.card{position:relative;display:block;aspect-ratio:4/5;overflow:hidden;background:var(--carbon2);text-decoration:none;border:0;padding:0;cursor:pointer;color:var(--marfil);text-align:left}
+.card img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1),filter .5s;filter:saturate(.92)}
+.card:hover img,.card:focus-visible img{transform:scale(1.05);filter:saturate(1.05)}
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 52%,rgba(20,19,17,.88))}
+.card .cap{position:absolute;left:16px;right:16px;bottom:14px;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.card h3{font-size:clamp(17px,1.7vw,22px)}
+.card small{font-size:12px;color:var(--soft);white-space:nowrap}
+.card .tag{display:block;font:700 11px 'Archivo';letter-spacing:.18em;text-transform:uppercase;color:var(--kraft);margin-bottom:4px}
+.grid .card:nth-child(7n+1){grid-column:span 2;aspect-ratio:auto}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .card:nth-child(7n+1){grid-column:span 2;aspect-ratio:16/10}}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}.grid .card:nth-child(7n+1){grid-column:auto;aspect-ratio:4/5}}
+</style>
+<section class="band" id="trabajo">
+ <div class="wrap">
+  <div class="head">
+   <div><div class="kicker">Trabajo seleccionado</div><h2>Lo que ruedo</h2></div>
+   <div class="chips" id="chips" role="group" aria-label="Filtrar por categoría"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+ </div>
+</section>
+
+<style>
+#videoclips{background:var(--carbon2)}
+.clips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,22px)}
+.clip{display:flex;flex-direction:column;gap:10px}
+.frame{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;border:0;padding:0;cursor:pointer;width:100%}
+.frame img{width:100%;height:100%;object-fit:cover;transition:transform .6s,opacity .3s;opacity:.86}
+.frame:hover img{transform:scale(1.04);opacity:1}
+.frame .play{position:absolute;inset:0;display:grid;place-items:center}
+.frame .play span{width:64px;height:64px;border-radius:50%;background:var(--oxido);display:grid;place-items:center;box-shadow:0 8px 30px rgba(0,0,0,.4);transition:transform .2s}
+.frame:hover .play span{transform:scale(1.08)}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.clip p{margin:0;font-weight:600;font-size:15px;line-height:1.35}
+.more{margin-top:36px;color:var(--soft)}
+@media(max-width:900px){.clips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.clips{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="videoclips">
+ <div class="wrap">
+  <div class="head"><div><div class="kicker">Videoclips</div><h2>Música en movimiento</h2></div></div>
+  <div class="clips" id="clips"></div>
+  <p class="more">Una selección de más de 100 videoclips en los que he trabajado.</p>
+ </div>
+</section>
+
+<style>
+.covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.covers iframe{width:100%;height:152px;border:0;border-radius:12px;background:var(--carbon2)}
+@media(max-width:820px){.covers{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="portadas" style="padding-top:clamp(48px,6vw,80px)">
+ <div class="wrap">
+  <div class="head"><div><div class="kicker">Portadas y álbumes</div><h2>Fotografía para portadas</h2></div><p style="max-width:42ch;color:var(--soft);margin:0">Algunas portadas que he fotografiado para artistas de la industria musical.</p></div>
+  <div class="covers" id="covers"></div>
+ </div>
+</section>
+
+<style>
+#sobre-mi{background:var(--marfil);color:var(--carbon)}
+#sobre-mi .kicker{color:var(--tabaco)}
+.about{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center}
+.about figure{margin:0;position:relative}
+.about figure img{width:100%;aspect-ratio:4/5;object-fit:cover}
+.about figure svg{position:absolute;right:-18px;bottom:-18px;width:120px;height:auto}
+.about h2{font-size:clamp(34px,4.6vw,58px);margin:10px 0 20px}
+.about p{font-size:17px;max-width:60ch;margin:0 0 14px;color:#3b2a20}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:28px 0;border-top:1px solid rgba(40,39,35,.2);padding-top:22px}
+.stats b{display:block;font-family:'Archivo Black';font-size:clamp(30px,3.6vw,44px);line-height:1;color:var(--oxido)}
+.stats span{font-size:14px;color:#3b2a20}
+.services{display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0;list-style:none}
+.services li{border:1px solid rgba(40,39,35,.3);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+@media(max-width:820px){.about{grid-template-columns:minmax(0,1fr)}.about figure{max-width:460px}.about figure svg{right:8px}}
+@media(max-width:480px){.stats{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="sobre-mi">
+ <div class="wrap about">
+  <figure>
+   <img id="aboutImg" alt="Daniel Salavera con una cámara de cine en rodaje" loading="lazy">
+   <svg viewBox="-170 -170 340 340" aria-hidden="true"><circle r="168" fill="#AA4A36"/><path fill="#E8DCC5" d="M59,-27 L18,-27 L18,-58 C18,-76 11,-85 0,-85 C-11,-85 -18,-76 -18,-58 L-18,-44 C-18,-31 -11,-25 4,-21 C38,-12 59,4 59,45 L59,55 C59,98 34,121 0,121 C-34,121 -59,98 -59,55 L-59,27 L-18,27 L-18,58 C-18,76 -11,85 0,85 C11,85 18,76 18,58 L18,44 C18,31 11,25 -4,21 C-38,12 -59,-4 -59,-45 L-59,-55 C-59,-98 -34,-121 0,-121 C34,-121 59,-98 59,-55 Z"/></svg>
+  </figure>
+  <div>
+   <div class="kicker">Sobre mí</div>
+   <h2>Siempre detrás de la cámara.</h2>
+   <p>Soy Daniel Salavera, director de fotografía y fotógrafo en Madrid. Empecé de forma autodidacta, aprendiendo de cada error y de los compañeros y referentes del sector.</p>
+   <p>Llevo más de 8 años creando imagen para marcas, negocios, personajes públicos y artistas de la música, y más de 3 en rodajes de cine y publicidad dentro de los departamentos de fotografía y producción.</p>
+   <div class="stats">
+    <div><b>+8</b><span>años en foto y vídeo</span></div>
+    <div><b>+3</b><span>años como DoP en cine y publicidad</span></div>
+    <div><b>+100</b><span>videoclips</span></div>
+   </div>
+   <ul class="services">
+    <li>Dirección de fotografía</li><li>Videoclips</li><li>Campañas y contenido para marcas</li><li>Retrato de artistas y portadas</li><li>Bodas y eventos</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<style>
+#contacto{position:relative;overflow:hidden;background:var(--oxido)}
+.contact{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,64px);align-items:start}
+.contact h2{font-size:clamp(44px,7vw,96px)}
+.contact .lead{font-size:clamp(17px,1.6vw,20px);max-width:40ch;margin:20px 0 28px}
+.contact .btn{border-color:var(--marfil)}
+.contact .btn.solid{background:var(--marfil);color:var(--oxido);border-color:var(--marfil)}
+.contact .btn.solid:hover{background:var(--carbon);color:var(--marfil);border-color:var(--carbon)}
+.links{list-style:none;margin:0;padding:0;border-top:1px solid rgba(232,220,197,.35)}
+.links li{border-bottom:1px solid rgba(232,220,197,.35)}
+.links a{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;text-decoration:none;font-weight:600;font-size:17px}
+.links a span{font-size:14px;opacity:.8;font-weight:400;overflow-wrap:anywhere;text-align:right}
+.links a:hover{padding-left:6px;transition:padding .2s}
+@media(max-width:820px){.contact{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="contacto">
+ <div class="grain"></div>
+ <div class="wrap contact" style="position:relative">
+  <div>
+   <div class="kicker" style="color:var(--marfil);opacity:.8">Contacto</div>
+   <h2>¿Ruedas algo?</h2>
+   <p class="lead">Cuéntame la idea, la fecha y dónde se rueda. Te respondo con propuesta y presupuesto.</p>
+   <div class="cta">
+    <a class="btn solid" href="https://wa.me/34608408012?text=Hola%20Daniel%2C%20quiero%20hablarte%20de%20un%20proyecto" target="_blank" rel="noopener">Escríbeme por WhatsApp</a>
+    <a class="btn" href="mailto:info.salaveraphoto@gmail.com?subject=Proyecto">Enviar un email</a>
+   </div>
+  </div>
+  <ul class="links">
+   <li><a href="https://wa.me/34608408012" target="_blank" rel="noopener">WhatsApp <span>608 408 012</span></a></li>
+   <li><a href="mailto:info.salaveraphoto@gmail.com">Email <span>info.salaveraphoto@gmail.com</span></a></li>
+   <li><a href="https://www.instagram.com/salaveraphoto/" target="_blank" rel="noopener">Instagram <span>@salaveraphoto</span></a></li>
+   <li><a href="https://www.tiktok.com/@salaveraphoto" target="_blank" rel="noopener">TikTok <span>@salaveraphoto</span></a></li>
+   <li><a href="https://www.linkedin.com/in/daniel-salavera-villa/" target="_blank" rel="noopener">LinkedIn <span>Daniel Salavera Villa</span></a></li>
+  </ul>
+ </div>
+</section>
+
+<style>
+footer{background:var(--carbon2);padding:40px 0;font-size:13px;color:var(--soft)}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+</style>
+<footer>
+ <div class="wrap">
+  <svg viewBox="-240 -150 480 300" width="64" height="40" aria-label="Sello SLVR"><ellipse rx="229" ry="139" fill="none" stroke="#E8DCC5" stroke-width="18"/><path fill="#E8DCC5" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>
+  <span>© 2026 Daniel Salavera Villa · Director de fotografía · Madrid</span>
+  <a href="#inicio">Volver arriba ↑</a>
+ </div>
+</footer>
+
+<style>
+.proj{position:fixed;inset:0;z-index:80;background:var(--carbon);overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.proj.open{opacity:1;visibility:visible}
+.proj .bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:16px;height:72px;padding:0 max(5vw,18px);background:rgba(29,28,25,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.proj .bar button{min-height:44px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--marfil);font:600 14px 'Archivo';padding:0 18px;cursor:pointer}
+.proj .intro{max-width:1240px;margin:0 auto;padding:clamp(36px,5vw,64px) max(5vw,18px) 28px}
+.proj h2{font-size:clamp(38px,6vw,84px)}
+.proj .meta{margin-top:12px;color:var(--soft)}
+.gal{max-width:1240px;margin:0 auto;padding:0 max(5vw,18px);columns:2 320px;column-gap:14px}
+.gal img,.gal .v{width:100%;margin:0 0 14px;break-inside:avoid;background:var(--carbon2)}
+.gal .v{position:relative;aspect-ratio:16/9}
+.gal .v iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.next{max-width:1240px;margin:40px auto 0;padding:40px max(5vw,18px) 72px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.next button{background:none;border:0;color:var(--marfil);cursor:pointer;text-align:left;padding:0}
+.next button span{display:block;font-size:13px;color:var(--kraft);letter-spacing:.2em;text-transform:uppercase;font-weight:700}
+.next button b{font-family:'Archivo Black';font-weight:400;font-size:clamp(26px,3.4vw,44px)}
+</style>
+<div class="proj" id="proj" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+ <div class="bar"><span class="kicker" id="pCat"></span><button id="pClose">Cerrar ✕</button></div>
+ <div class="intro"><h2 id="pTitle"></h2><div class="meta" id="pMeta"></div></div>
+ <div class="gal" id="pGal"></div>
+ <div class="next"><button id="pNext"><span>Siguiente proyecto</span><b id="pNextT"></b></button><a class="btn solid" href="https://wa.me/34608408012?text=Hola%20Daniel%2C%20he%20visto%20tu%20web" target="_blank" rel="noopener">Quiero algo así</a></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=PROJECTS.map(([slug,t,y,cat,cover,gal,vid])=>({slug,t,y,cat,cover:CDN+cover,gal:gal.map(g=>CDN+g),vid}));
+const bySlug=Object.fromEntries(P.map(p=>[p.slug,p]));
+
+// Cabecera
+const top=$('#top'),nav=$('#nav'),burger=$('#burger');
+const onScroll=()=>top.classList.toggle('solid',scrollY>40);
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+burger.addEventListener('click',()=>{const o=nav.classList.toggle('open');burger.setAttribute('aria-expanded',o)});
+nav.addEventListener('click',e=>{if(e.target.closest('a'))nav.classList.remove('open')});
+
+// Hero
+const H=HERO.map(s=>bySlug[s]).filter(Boolean);
+$('#slides').innerHTML=H.map((p,i)=>`<img src="${esc(p.cover)}" alt="" ${i?'loading="lazy"':'fetchpriority="high"'}>`).join('');
+$('#dots').innerHTML=H.map((p,i)=>`<button aria-label="Ver ${esc(p.t)}"></button>`).join('');
+const imgs=[...document.querySelectorAll('#slides img')],dots=[...document.querySelectorAll('#dots button')];
+let cur=-1,timer;
+const show=i=>{cur=(i+H.length)%H.length;imgs.forEach((im,k)=>im.classList.toggle('on',k===cur));dots.forEach((d,k)=>d.classList.toggle('on',k===cur));$('#nowTitle').textContent=H[cur].t;$('#nowYear').textContent='· '+H[cur].y;};
+const play=()=>{clearInterval(timer);timer=setInterval(()=>show(cur+1),6000)};
+dots.forEach((d,k)=>d.addEventListener('click',()=>{show(k);play()}));
+show(0);play();
+
+// Marquee
+const names=['Omar Montes','Rels B','Kaydy Cain','Nyno Vargas','Duki','Cyril Kamer','Maikel Delacalle','Cano','Oscar el Ruso','Monster Energy','Adidas','Hawkers','Tilta','Jeep','Juseph','Zetazen','PR Vega','Maka'];
+const row=names.map(n=>`<span>${esc(n)}</span><i>✦</i>`).join('');
+$('#track').innerHTML=row+row;
+
+// Trabajo
+let filter='todo';
+const chips=[['todo','Todo'],...Object.entries(CATS)];
+$('#chips').innerHTML=chips.map(([k,l])=>`<button data-k="${k}" aria-pressed="${k==='todo'}">${esc(l)}</button>`).join('');
+const renderGrid=()=>{
+ const list=P.filter(p=>filter==='todo'||p.cat===filter);
+ $('#grid').innerHTML=list.map(p=>`<button class="card" data-s="${esc(p.slug)}"><img src="${esc(p.cover)}" alt="${esc(p.t)}" loading="lazy"><div class="cap"><div><span class="tag">${esc(CATS[p.cat])}</span><h3>${esc(p.t)}</h3></div><small>${esc(p.y)}</small></div></button>`).join('');
+};
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.k;document.querySelectorAll('#chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderGrid()});
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)location.hash='p-'+c.dataset.s});
+renderGrid();
+
+// Proyecto
+const proj=$('#proj');let lastHash='#trabajo';
+const vidSrc=v=>v.startsWith('yt:')?`https://www.youtube-nocookie.com/embed/${v.slice(3)}`:`https://www-ccv.adobe.io/v1/player/ccv/${v.slice(4)}/embed?bgcolor=%23191919&lazyLoading=true&api_key=BehancePro2View`;
+const openProj=slug=>{
+ const p=bySlug[slug];if(!p)return closeProj();
+ const list=P.filter(x=>filter==='todo'||x.cat===filter);const pool=list.includes(p)?list:P;
+ const nx=pool[(pool.indexOf(p)+1)%pool.length];
+ $('#pCat').textContent=CATS[p.cat];$('#pTitle').textContent=p.t;$('#pMeta').textContent=p.y+' · '+CATS[p.cat];
+ $('#pGal').innerHTML=p.vid.map(v=>`<div class="v"><iframe src="${esc(vidSrc(v))}" title="Vídeo de ${esc(p.t)}" loading="lazy" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe></div>`).join('')+[p.cover,...p.gal].map((g,i)=>`<img src="${esc(g)}" alt="${esc(p.t)}, foto ${i+1}" loading="lazy">`).join('');
+ $('#pNextT').textContent=nx.t;$('#pNext').onclick=()=>{location.hash='p-'+nx.slug};
+ proj.classList.add('open');proj.scrollTop=0;document.body.style.overflow='hidden';
+};
+const closeProj=()=>{proj.classList.remove('open');document.body.style.overflow='';$('#pGal').innerHTML=''};
+$('#pClose').addEventListener('click',()=>{location.hash=lastHash});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&proj.classList.contains('open'))location.hash=lastHash});
+const route=()=>{const h=location.hash;if(h.startsWith('#p-'))openProj(h.slice(3));else{if(h)lastHash=h==='#inicio'?'#trabajo':h;closeProj()}};
+addEventListener('hashchange',route);if(location.hash.startsWith('#p-'))route();
+
+// Videoclips
+$('#clips').innerHTML=CLIPS.map(([id,t])=>`<div class="clip"><button class="frame" data-id="${esc(id)}" aria-label="Reproducir ${esc(t)}"><img src="https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg" alt="" loading="lazy"><span class="play"><span><svg width="22" height="22" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span></button><p>${esc(t)}</p></div>`).join('');
+$('#clips').addEventListener('click',e=>{const f=e.target.closest('.frame');if(!f||f.querySelector('iframe'))return;f.insertAdjacentHTML('beforeend',`<iframe src="https://www.youtube-nocookie.com/embed/${esc(f.dataset.id)}?autoplay=1" title="Videoclip" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`)});
+
+// Portadas
+$('#covers').innerHTML=SPOTIFY.map(s=>`<iframe src="https://open.spotify.com/embed/${esc(s)}?utm_source=generator&theme=0" loading="lazy" allow="encrypted-media" title="Portada en Spotify"></iframe>`).join('');
+
+$('#aboutImg').src=CDN+ABOUT_IMG;
+}
+</script>
+</body>
+</html>

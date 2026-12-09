@@ -46,6 +46,6 @@ const CLIPS = [
  ['hmHTzKkBbPc','Omar Montes & La Mafia del Amor — Si Tú Te Vas (Remix)'],
  ['TpVwh8UlYWM','Maka — Te Comía']
 ];
-const SPOTIFY = ['album/5csaD6TrNmcF4XnF4pMaIR','track/7i6pd35EQR0hfyIzH3EEJg','track/6FveHRXs0gcTE9GzFjnq6R'];
+const SPOTIFY = ['track/77MNmN0XGvKtlUVyddGrv6','track/7i6pd35EQR0hfyIzH3EEJg','track/6FveHRXs0gcTE9GzFjnq6R'];
 const ABOUT_IMG = 'f8a3fce7-8736-483e-818a-34b4e2382487_rw_1200.jpeg?h=4899695bf194af954a045b49f3a84c0a';
 const HERO = ['rels-b','juseph','oscar-el-ruso','halley-club','madrid-night'];

@@ -46,6 +46,27 @@ const CLIPS = [
  ['hmHTzKkBbPc','Omar Montes & La Mafia del Amor — Si Tú Te Vas (Remix)'],
  ['TpVwh8UlYWM','Maka — Te Comía']
 ];
-const SPOTIFY = ['track/77MNmN0XGvKtlUVyddGrv6','track/7i6pd35EQR0hfyIzH3EEJg','track/6FveHRXs0gcTE9GzFjnq6R'];
+// Portadas fotografiadas (Spotify): [tipo/id, título, artista, imagen]
+const COVERS = [
+ ['album/5csaD6TrNmcF4XnF4pMaIR','Besos en la Mejilla','Kadec Santa Anna','628f73f9fa1e2702d25970a3'],
+ ['track/7i6pd35EQR0hfyIzH3EEJg','Modo Avión','YoSoyPlex, Ruven','d615c150423ef76cefac1a7d'],
+ ['track/6FveHRXs0gcTE9GzFjnq6R','Angelina','Cyril Kamer','01141d9ca5563b1ad543b294'],
+ ['track/28LQOb4qelhshqEzzu6bG8','Te Amo','Keen Levy, Zaira','532814a7cc1bea72850d267a'],
+ ['track/77MNmN0XGvKtlUVyddGrv6','Dime','Ambkor ft. Nach','38f2a4c52d864bf8f77b09d4'],
+ ['track/7y4wECa98r7Q5asLVLpRPU','Son de Amores','Andy & Lucas','3ad3e10f401f7c23cf42ca3d'],
+ ['track/6QiA3JGlrHiatHiJZkcpCF','Tocao','','157421cbb06f9e3ba1844023'],
+ ['track/6a20QrZiQDmqmEn0DVyB3Q','Gangster Love II','Dasigner','ce2c2f30c2a9f02028c57797'],
+ ['track/6AU1Mky72Y0GBngWJM3GRp','No me toques el sombrero','David DeMaría','34a64c25ea65bec38c5dbb62'],
+ ['track/6uzEs9lMsWswyjPLBwB1el','La Delicadeza','Marwán, Ismael Serrano','e91d84a151fb5512354a4fa1'],
+ ['track/41nfxvFfk2z4spCoQ0xbIe','Tan Cerquita','','ed5c8c84823e581ee78f74e0'],
+ ['track/63kcIM1JPqgxtz5HztriU0','Fuck Me Gustas','','733f906bf3e067cf0d9d485b'],
+ ['track/1vkcbBIDdmbaxqOe835Qph','Aire Fresco','Tony Grox','ccc3061fcfe9e8ba5f0a6ef6'],
+ ['track/5lpVTef2BFWk3FMZL43zGD','La Luna','Tony Grox','95330c07ff36145ae8ad7c40'],
+ ['track/6uF0uMblxKIXEFrD1nkrA2','Wavy Vacilón','Tony Grox','606ac52aecd7713ff9d2ae26'],
+ ['track/2nmCDjwMBW7o9ApDOWcKCi','El Animal','Funambulista','f6789df6751c424b11560a70'],
+ ['track/4OMnScn7nZeCMP8ckY8H1T','Rock&Roll','La Young','df1e79044cef71b66349e96f'],
+ ['track/6XS88VbLAtEtNGtSLS7LWy','Habrá una Segunda Vez','Cristina Ramos ft. David DeMaría','429e6089d30819e74e3fddce'],
+ ['track/1gHXVh9hEkT0ks7d8cZi6n','Condenado','Khan','f32f6231ce7318a7bdfb667b']
+];
 const ABOUT_IMG = 'f8a3fce7-8736-483e-818a-34b4e2382487_rw_1200.jpeg?h=4899695bf194af954a045b49f3a84c0a';
 const HERO = ['rels-b','juseph','oscar-el-ruso','halley-club','madrid-night'];

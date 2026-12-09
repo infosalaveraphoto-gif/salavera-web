@@ -161,8 +161,9 @@ h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-h
 .sub h3{font-size:clamp(20px,2.2vw,26px)}
 .sub small{color:var(--soft);font-size:13px}
 .top6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,22px)}
-.top6 .clip:first-child{grid-column:span 2;grid-row:span 2}
-.top6 .clip:first-child p{font-size:20px}
+.top6 .clip:first-child{grid-column:1/-1}
+.top6 .clip:first-child .frame{aspect-ratio:21/9}
+.top6 .clip:first-child p{font-size:clamp(18px,2vw,24px)}
 .clip{display:flex;flex-direction:column;gap:10px;min-width:0}
 .frame{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;border:0;padding:0;cursor:pointer;width:100%}
 .frame img{width:100%;height:100%;object-fit:cover;transition:transform .6s,opacity .3s;opacity:.86}
@@ -196,7 +197,7 @@ h1,h2,h3{font-family:'Archivo Black','Archivo',sans-serif;font-weight:400;line-h
 .empty{grid-column:1/-1;color:var(--soft);padding:24px 0}
 @media(max-width:1000px){.all{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:820px){.vhead{grid-template-columns:minmax(0,1fr)}.vstats div{text-align:left}.top6{grid-template-columns:repeat(2,minmax(0,1fr))}.all{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.top6{grid-template-columns:minmax(0,1fr)}.top6 .clip:first-child{grid-column:auto;grid-row:auto}.all{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.top6{grid-template-columns:minmax(0,1fr)}.top6 .clip:first-child .frame{aspect-ratio:16/9}.all{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="band" id="videoclips">
  <div class="wrap">
@@ -413,7 +414,7 @@ $('#vTotal').textContent=fmt(total);$('#vCount').textContent=V.length;$('#vDate'
 const byViews=[...V].sort((a,b)=>b.v-a.v);
 const playIco='<span class="play"><span><svg width="20" height="20" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span>';
 const card=(c,rank,big)=>`<div class="clip"><button class="frame" data-id="${esc(c.id)}" aria-label="Reproducir ${esc(c.t)}"><img src="https://i.ytimg.com/vi/${esc(c.id)}/${big?'hqdefault':'mqdefault'}.jpg" alt="" loading="lazy">${rank?`<span class="rank">#${rank}</span>`:''}${playIco}</button><p>${esc(c.t)}</p><div class="vm"><span><b>${fmt(c.v)}</b> visualizaciones</span><span>${c.y}</span></div></div>`;
-$('#top6').innerHTML=byViews.slice(0,6).map((c,i)=>card(c,i+1,true)).join('');
+$('#top6').innerHTML=byViews.slice(0,7).map((c,i)=>card(c,i+1,true)).join('');
 const artists={};V.forEach(c=>{artists[c.a]=(artists[c.a]||0)+c.v});
 const topA=Object.entries(artists).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
 const nClips=a=>V.filter(c=>c.a===a).length;

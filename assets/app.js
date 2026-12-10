@@ -33,7 +33,7 @@ if(slides){
  slides.innerHTML=H.map((p,i)=>`<img src="${esc(p.cover)}" alt="" ${i?'loading="lazy"':'fetchpriority="high"'}>`).join('');
  $('#dots').innerHTML=H.map(p=>`<button aria-label="Ver ${esc(p.t)}"></button>`).join('');
  const im=$$('#slides img'),dt=$$('#dots button');let cur=-1,tm;
- const show=i=>{cur=(i+H.length)%H.length;im.forEach((x,k)=>x.classList.toggle('on',k===cur));dt.forEach((x,k)=>x.classList.toggle('on',k===cur));const a=$('#nowLink');a.textContent=H[cur].t+' · '+H[cur].y;a.href=B+'trabajo/'+H[cur].slug+'/'};
+ const show=i=>{cur=(i+H.length)%H.length;im.forEach((x,k)=>x.classList.toggle('on',k===cur));dt.forEach((x,k)=>x.classList.toggle('on',k===cur));const a=$('#nowLink');a.textContent=H[cur].t;a.href=B+'trabajo/'+H[cur].slug+'/'};
  const play=()=>{clearInterval(tm);tm=setInterval(()=>show(cur+1),6000)};
  dt.forEach((d,k)=>d.addEventListener('click',()=>{show(k);play()}));show(0);play();
 }
@@ -43,7 +43,7 @@ const track=$('#track');
 if(track){const n=['Omar Montes','Maka','Rels B','Kaydy Cain','Nyno Vargas','Duki','Cyril Kamer','Keen Levy','Abraham Mateo','Andy & Lucas','Mala Rodríguez','Maikel Delacalle','Monster Energy','Adidas','Hawkers','Tilta','Jeep'];const st='<i aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 0C10.9 6.2 13.8 9.1 20 10C13.8 10.9 10.9 13.8 10 20C9.1 13.8 6.2 10.9 0 10C6.2 9.1 9.1 6.2 10 0Z" fill="currentColor"/></svg></i>';const r=n.map(x=>`<span>${esc(x)}</span>${st}`).join('');track.innerHTML=r+r}
 
 // Trabajo
-const cardHTML=p=>`<a class="card reveal" href="${B}trabajo/${esc(p.slug)}/"><img src="${esc(p.cover)}" alt="${esc(p.t)}" loading="lazy"><span class="go" aria-hidden="true">→</span><div class="cap"><div><span class="tag">${esc(CATS[p.cat])}</span><h3>${esc(p.t)}</h3></div><small>${esc(p.y)}</small></div></a>`;
+const cardHTML=p=>`<a class="card reveal" href="${B}trabajo/${esc(p.slug)}/"><img src="${esc(p.cover)}" alt="${esc(p.t)}" loading="lazy"><span class="go" aria-hidden="true">→</span><div class="cap"><div><span class="tag">${esc(CATS[p.cat])}</span><h3>${esc(p.t)}</h3></div></div></a>`;
 const grid=$('#grid');
 if(grid){
  const pick=grid.dataset.pick?grid.dataset.pick.split(','):null;
@@ -84,7 +84,7 @@ if(typeof ALL_CLIPS!=='undefined'){
  $$('[data-vcount]').forEach(e=>e.textContent=V.length);
  $$('[data-vdate]').forEach(e=>e.textContent='Datos de YouTube, '+VIEWS_DATE);
  const ico='<span class="play"><span><svg width="20" height="20" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span>';
- const card=(c,rank,big)=>`<div class="clip"><button class="frame" data-id="${esc(c.id)}" aria-label="Reproducir ${esc(c.t)}"><img src="https://i.ytimg.com/vi/${esc(c.id)}/${big?'hqdefault':'mqdefault'}.jpg" alt="" loading="lazy">${rank?`<span class="rank">#${rank}</span>`:''}${ico}</button><p>${esc(c.t)}</p><div class="vm"><span><b>${fmt(c.v)}</b> visualizaciones</span><span>${c.y}</span></div></div>`;
+ const card=(c,rank,big)=>`<div class="clip"><button class="frame" data-id="${esc(c.id)}" aria-label="Reproducir ${esc(c.t)}"><img src="https://i.ytimg.com/vi/${esc(c.id)}/${big?'hqdefault':'mqdefault'}.jpg" alt="" loading="lazy">${rank?`<span class="rank">#${rank}</span>`:''}${ico}</button><p>${esc(c.t)}</p><div class="vm"><span><b>${fmt(c.v)}</b> visualizaciones</span></div></div>`;
  const t7=$('#top7');if(t7)t7.innerHTML=byV.slice(0,7).map((c,i)=>card(c,i+1,true)).join('');
  const t3=$('#top3');if(t3){t3.innerHTML=byV.slice(0,3).map((c,i)=>card(c,i+1,true)).join('');t3.querySelectorAll('.clip').forEach(c=>c.classList.add('reveal'));watch()}
  const all=$('#all');

@@ -19,7 +19,7 @@ async function db(env) {
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
 const cors = (req) => {
   const o = req.headers.get('origin') || '';
-  return ORIGINS.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'origin' } : {};
+  return ORIGINS.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400', vary: 'origin' } : {};
 };
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 
@@ -36,9 +36,11 @@ function same(a, b) {
 }
 async function authed(req, env) {
   if (!env.PANEL_PASSWORD) return false;
+  const b = (req.headers.get('authorization') || '').match(/^Bearer\s+(\S+)$/);
   const c = (req.headers.get('cookie') || '').match(/(?:^|;\s*)slvr=([^;]+)/);
-  if (!c) return false;
-  const [exp, sig] = decodeURIComponent(c[1]).split('.');
+  const tok = b ? b[1] : c ? decodeURIComponent(c[1]) : '';
+  if (!tok) return false;
+  const [exp, sig] = tok.split('.');
   if (!exp || !sig || Date.now() > +exp) return false;
   return same(sig, await sign(env.PANEL_PASSWORD, 'panel:' + exp));
 }
@@ -62,6 +64,17 @@ export default {
       return json({ ok: true }, 200, cors(req));
     }
 
+    // Login para el panel de danielsalavera.com/admin (token)
+    if (p === '/api/login') {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+      let d = {}; try { d = await req.json(); } catch {}
+      await new Promise(r => setTimeout(r, 400));
+      if (!env.PANEL_PASSWORD || !same(String(d.password || ''), env.PANEL_PASSWORD)) return json({ ok: false, error: 'Contraseña incorrecta' }, 401, cors(req));
+      const exp = Date.now() + 1000 * 60 * 60 * 24 * 30;
+      return json({ ok: true, token: exp + '.' + await sign(env.PANEL_PASSWORD, 'panel:' + exp) }, 200, cors(req));
+    }
+    if (p.startsWith('/api/leads') && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+
     // Login del panel
     if (p === '/login' && req.method === 'POST') {
       const f = await req.formData();
@@ -76,25 +89,25 @@ export default {
 
     const ok = await authed(req, env);
     if (p === '/') return new Response(page(ok ? panelHTML() : loginHTML(env.PANEL_PASSWORD ? '' : 'Falta configurar la contraseña del panel (PANEL_PASSWORD).')), { headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-    if (!ok) return json({ ok: false, error: 'No autorizado' }, 401);
+    if (!ok) return json({ ok: false, error: 'No autorizado' }, 401, cors(req));
 
     // API privada
     if (p === '/api/leads' && req.method === 'GET') {
       const { results } = await (await db(env)).prepare('SELECT * FROM leads ORDER BY creado DESC LIMIT 2000').all();
-      return json({ ok: true, leads: results });
+      return json({ ok: true, leads: results }, 200, cors(req));
     }
     const m = p.match(/^\/api\/leads\/(\d+)$/);
     if (m && req.method === 'PATCH') {
       const d = await req.json();
       const sets = [], vals = [];
-      if (d.estado !== undefined) { if (!ESTADOS.includes(d.estado)) return json({ ok: false }, 400); sets.push('estado=?'); vals.push(d.estado); }
+      if (d.estado !== undefined) { if (!ESTADOS.includes(d.estado)) return json({ ok: false }, 400, cors(req)); sets.push('estado=?'); vals.push(d.estado); }
       if (d.notas !== undefined) { sets.push('notas=?'); vals.push(clip(d.notas, 4000)); }
-      if (!sets.length) return json({ ok: false }, 400);
+      if (!sets.length) return json({ ok: false }, 400, cors(req));
       sets.push('actualizado=?'); vals.push(new Date().toISOString());
       await (await db(env)).prepare(`UPDATE leads SET ${sets.join(',')} WHERE id=?`).bind(...vals, +m[1]).run();
-      return json({ ok: true });
+      return json({ ok: true }, 200, cors(req));
     }
-    return json({ ok: false, error: 'No encontrado' }, 404);
+    return json({ ok: false, error: 'No encontrado' }, 404, cors(req));
   }
 };
 

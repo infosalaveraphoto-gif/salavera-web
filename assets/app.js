@@ -120,18 +120,28 @@ if(covHost&&typeof COVERS!=='undefined'){
  if(player)playCov(0);
 }
 
-// Formulario de contacto
+// Formulario de contacto: se guarda en el panel y opcionalmente abre WhatsApp
+const API='https://salavera-panel.info-salaveraphoto.workers.dev/api/contacto';
 const form=$('#cform');
 if(form){
- form.addEventListener('submit',e=>{
+ form.addEventListener('submit',async e=>{
   e.preventDefault();
+  const msg=$('#cmsg');msg.className='';
   const d=Object.fromEntries(new FormData(form));
-  if(!d.nombre||!d.mensaje){$('#cmsg').textContent='Pon al menos tu nombre y una línea sobre el proyecto.';return}
-  const txt=`Hola Daniel, soy ${d.nombre}.\nProyecto: ${d.tipo}${d.fecha?`\nFecha: ${d.fecha}`:''}${d.lugar?`\nLugar: ${d.lugar}`:''}${d.presupuesto?`\nPresupuesto: ${d.presupuesto}`:''}\n\n${d.mensaje}${d.email?`\n\nMi email: ${d.email}`:''}`;
-  const via=e.submitter&&e.submitter.value==='email'?'email':'wa';
-  const url=via==='email'?`mailto:info.salaveraphoto@gmail.com?subject=${encodeURIComponent('Proyecto: '+d.tipo+' — '+d.nombre)}&body=${encodeURIComponent(txt)}`:`https://wa.me/34608408012?text=${encodeURIComponent(txt)}`;
-  window.open(url,'_blank','noopener')||(location.href=url);
-  $('#cmsg').textContent=via==='email'?'Se ha abierto tu correo con el mensaje listo para enviar.':'Se ha abierto WhatsApp con el mensaje listo para enviar.';
+  if(!d.nombre||!d.mensaje){msg.textContent='Pon al menos tu nombre y una línea sobre el proyecto.';return}
+  if(!d.email&&!d.telefono){msg.textContent='Déjame un email o un teléfono para poder responderte.';return}
+  if(!d.consentimiento){msg.textContent='Para enviarlo tienes que aceptar la política de privacidad.';return}
+  const via=e.submitter&&e.submitter.value==='wa'?'whatsapp':'formulario';
+  const txt=`Hola Daniel, soy ${d.nombre}.\nProyecto: ${d.tipo}${d.fecha?`\nFecha: ${d.fecha}`:''}${d.lugar?`\nLugar: ${d.lugar}`:''}${d.presupuesto?`\nPresupuesto: ${d.presupuesto}`:''}\n\n${d.mensaje}`;
+  const waUrl=`https://wa.me/34608408012?text=${encodeURIComponent(txt)}`;
+  const win=via==='whatsapp'?window.open('about:blank','_blank'):null;
+  const btns=form.querySelectorAll('button');btns.forEach(b=>b.disabled=true);msg.textContent='Enviando…';
+  let ok=false;
+  try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...d,consentimiento:true,canal:via})});ok=r.ok}catch(err){ok=false}
+  btns.forEach(b=>b.disabled=false);
+  if(win){win.location.href=waUrl}
+  if(ok){msg.className='ok';msg.textContent=via==='whatsapp'?'¡Recibido! Te he abierto WhatsApp con el mensaje listo.':'¡Recibido! Te respondo lo antes posible.';form.reset()}
+  else{msg.innerHTML='No se ha podido enviar. Escríbeme directamente por <a href="'+waUrl+'" target="_blank" rel="noopener">WhatsApp</a>.'}
  });
 }
 }

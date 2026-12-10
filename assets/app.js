@@ -40,7 +40,7 @@ if(slides){
 
 // Cinta de nombres
 const track=$('#track');
-if(track){const n=['Omar Montes','Maka','Rels B','Kaydy Cain','Nyno Vargas','Duki','Cyril Kamer','Keen Levy','Abraham Mateo','Andy & Lucas','Mala Rodríguez','Maikel Delacalle','Monster Energy','Adidas','Hawkers','Tilta','Jeep'];const r=n.map(x=>`<span>${esc(x)}</span><i>✦</i>`).join('');track.innerHTML=r+r}
+if(track){const n=['Omar Montes','Maka','Rels B','Kaydy Cain','Nyno Vargas','Duki','Cyril Kamer','Keen Levy','Abraham Mateo','Andy & Lucas','Mala Rodríguez','Maikel Delacalle','Monster Energy','Adidas','Hawkers','Tilta','Jeep'];const st='<i aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 0C10.9 6.2 13.8 9.1 20 10C13.8 10.9 10.9 13.8 10 20C9.1 13.8 6.2 10.9 0 10C6.2 9.1 9.1 6.2 10 0Z" fill="currentColor"/></svg></i>';const r=n.map(x=>`<span>${esc(x)}</span>${st}`).join('');track.innerHTML=r+r}
 
 // Trabajo
 const cardHTML=p=>`<a class="card reveal" href="${B}trabajo/${esc(p.slug)}/"><img src="${esc(p.cover)}" alt="${esc(p.t)}" loading="lazy"><span class="go" aria-hidden="true">→</span><div class="cap"><div><span class="tag">${esc(CATS[p.cat])}</span><h3>${esc(p.t)}</h3></div><small>${esc(p.y)}</small></div></a>`;

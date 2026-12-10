@@ -385,3 +385,7 @@ body.ready .hero .hl>span>span,body.ready .hero .hi{transform:none;opacity:1}
  .slides .sl .bl{display:none}
 }
 @media (prefers-reduced-motion:reduce){.slides .sl .fg{transform:none}}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+ .slides .sl .fg{top:0;bottom:auto;height:60%;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent);mask-image:linear-gradient(180deg,#000 72%,transparent)}
+ .hero::after{background:linear-gradient(180deg,rgba(29,28,25,.55) 0%,rgba(29,28,25,0) 18%,rgba(29,28,25,0) 40%,rgba(29,28,25,.85) 58%,rgba(29,28,25,1) 70%)}
+}

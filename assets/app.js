@@ -25,6 +25,16 @@ const countUp=el=>{const m=el.textContent.trim().match(/^([^\d]*)([\d.,]+)(.*)$/
 const cio='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){cio.unobserve(e.target);setTimeout(()=>countUp(e.target),250)}}),{threshold:.6}):null;
 watch();
 addEventListener('load',()=>{if(cio)$$('[data-count]').forEach(el=>cio.observe(el))});
+// Aparición automática en toda la web
+const AUTO='.reel,.shead,.chips,.tools,.achips,.count,.gal img,.vids>*,.clip,.cov,.pmeta>div,.steps li,.dlist li,.field,.consent,.cform .cta,.fgrid>div,.fbase,.about figure,.about .txt>*,.clients,.legal>*,.covgrid>*,.player,.pnav a,.ctaband .wrap>*,.contact>*';
+let autoT=0;const auto=()=>{autoT=0;$$(AUTO).forEach(el=>{if(!el.classList.contains('reveal')&&!el.closest('.hero,.lb,.reveal,.reel'))el.classList.add('reveal')});watch()};
+auto();
+if('MutationObserver' in window)new MutationObserver(()=>{if(!autoT)autoT=requestAnimationFrame(auto)}).observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
+// Transición suave entre páginas
+if(!RM){document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||(u.pathname===location.pathname&&u.hash))return;if(/^(mailto|tel|https?:\/\/wa\.me)/.test(a.href))return;e.preventDefault();document.body.classList.add('leaving');setTimeout(()=>location.href=u.href,260)});
+addEventListener('pageshow',e=>{if(e.persisted)document.body.classList.remove('leaving')})}
+// Parallax suave de las cabeceras interiores
+{const bg=$('.phead .bg,.pcover>img');if(bg&&!RM){let tk=0;addEventListener('scroll',()=>{if(tk)return;tk=requestAnimationFrame(()=>{tk=0;if(scrollY<innerHeight)bg.style.translate=`0 ${(scrollY*.25).toFixed(1)}px`})},{passive:true})}}
 
 // Hero
 const slides=$('#slides');

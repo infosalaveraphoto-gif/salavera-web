@@ -11,15 +11,24 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS leads (
   estado TEXT NOT NULL DEFAULT 'nuevo', notas TEXT DEFAULT '', actualizado TEXT
 )`;
 
+const SCHEMA_P = `CREATE TABLE IF NOT EXISTS presupuestos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado TEXT NOT NULL, actualizado TEXT,
+  num TEXT, cliente TEXT, titulo TEXT,
+  estado TEXT NOT NULL DEFAULT 'borrador', total REAL DEFAULT 0,
+  lead_id INTEGER, datos TEXT
+)`;
+const ESTADOS_P = ['borrador', 'enviado', 'aceptado', 'rechazado'];
+
 let ready = false;
 async function db(env) {
-  if (!ready) { await env.DB.prepare(SCHEMA).run(); ready = true; }
+  if (!ready) { await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_P)]); ready = true; }
   return env.DB;
 }
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
 const cors = (req) => {
   const o = req.headers.get('origin') || '';
-  return ORIGINS.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400', vary: 'origin' } : {};
+  return ORIGINS.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400', vary: 'origin' } : {};
 };
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 
@@ -73,7 +82,7 @@ export default {
       const exp = Date.now() + 1000 * 60 * 60 * 24 * 30;
       return json({ ok: true, token: exp + '.' + await sign(env.PANEL_PASSWORD, 'panel:' + exp) }, 200, cors(req));
     }
-    if (p.startsWith('/api/leads') && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    if ((p.startsWith('/api/leads') || p.startsWith('/api/presupuestos')) && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
 
     // Login del panel
     if (p === '/login' && req.method === 'POST') {
@@ -105,6 +114,41 @@ export default {
       if (!sets.length) return json({ ok: false }, 400, cors(req));
       sets.push('actualizado=?'); vals.push(new Date().toISOString());
       await (await db(env)).prepare(`UPDATE leads SET ${sets.join(',')} WHERE id=?`).bind(...vals, +m[1]).run();
+      return json({ ok: true }, 200, cors(req));
+    }
+
+    // Presupuestos
+    const pres = (d) => {
+      const datos = JSON.stringify(d.datos ?? {});
+      if (datos.length > 900000) return null;
+      return [clip(d.num, 40), clip(d.cliente, 160), clip(d.titulo, 200), ESTADOS_P.includes(d.estado) ? d.estado : 'borrador', Number(d.total) || 0, d.lead_id ? +d.lead_id : null, datos];
+    };
+    if (p === '/api/presupuestos' && req.method === 'GET') {
+      const { results } = await (await db(env)).prepare('SELECT id,creado,actualizado,num,cliente,titulo,estado,total,lead_id FROM presupuestos ORDER BY creado DESC LIMIT 2000').all();
+      return json({ ok: true, presupuestos: results }, 200, cors(req));
+    }
+    if (p === '/api/presupuestos' && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
+      const v = pres(d); if (!v) return json({ ok: false, error: 'El presupuesto es demasiado grande (revisa el logo)' }, 413, cors(req));
+      const now = new Date().toISOString();
+      const r = await (await db(env)).prepare('INSERT INTO presupuestos (creado,actualizado,num,cliente,titulo,estado,total,lead_id,datos) VALUES (?,?,?,?,?,?,?,?,?)').bind(now, now, ...v).run();
+      return json({ ok: true, id: r.meta.last_row_id }, 200, cors(req));
+    }
+    const mp = p.match(/^\/api\/presupuestos\/(\d+)$/);
+    if (mp && req.method === 'GET') {
+      const row = await (await db(env)).prepare('SELECT * FROM presupuestos WHERE id=?').bind(+mp[1]).first();
+      if (!row) return json({ ok: false, error: 'No encontrado' }, 404, cors(req));
+      try { row.datos = JSON.parse(row.datos || '{}'); } catch { row.datos = {}; }
+      return json({ ok: true, presupuesto: row }, 200, cors(req));
+    }
+    if (mp && req.method === 'PUT') {
+      let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
+      const v = pres(d); if (!v) return json({ ok: false, error: 'El presupuesto es demasiado grande (revisa el logo)' }, 413, cors(req));
+      await (await db(env)).prepare('UPDATE presupuestos SET actualizado=?,num=?,cliente=?,titulo=?,estado=?,total=?,lead_id=?,datos=? WHERE id=?').bind(new Date().toISOString(), ...v, +mp[1]).run();
+      return json({ ok: true }, 200, cors(req));
+    }
+    if (mp && req.method === 'DELETE') {
+      await (await db(env)).prepare('DELETE FROM presupuestos WHERE id=?').bind(+mp[1]).run();
       return json({ ok: true }, 200, cors(req));
     }
     return json({ ok: false, error: 'No encontrado' }, 404, cors(req));

@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Panel · SALAVERA</title><link rel="icon" type="image/png" href="/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300..800&display=swap" rel="stylesheet">
 <style>
 :root{--carbon:#282723;--carbon2:#1d1c19;--carbon3:#33322d;--marfil:#E8DCC5;--oxido:#AA4A36;--kraft:#B1855E;--mostaza:#EAB948;--line:rgba(232,220,197,.14);--soft:rgba(232,220,197,.66)}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--carbon);color:var(--marfil);font:15px/1.5 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -14,7 +14,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .kicker{font-weight:700;font-size:11.5px;letter-spacing:.28em;text-transform:uppercase;color:var(--kraft)}
 input,select,textarea{background:var(--carbon2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;font-size:16px;width:100%}
 textarea{padding:12px 14px;min-height:110px;resize:vertical}
-</style></head><body>
+</style><link rel="stylesheet" href="presupuestos.css?v=2"></head><body>
 <div id="login"><main style="min-height:100svh;display:grid;place-items:center;padding:24px">
 <form id="lf" style="width:min(380px,100%);display:grid;gap:18px">
 <div class="brand"><svg viewBox="-240 -150 480 300" aria-hidden="true"><ellipse rx="229" ry="139" fill="none" stroke="#AA4A36" stroke-width="22"/><path fill="#AA4A36" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>SALAVERA</div>
@@ -25,7 +25,7 @@ textarea{padding:12px 14px;min-height:110px;resize:vertical}
 </form></main></div>
 <div id="app" hidden><style>
 .top{position:sticky;top:0;z-index:5;background:rgba(29,28,25,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top .in{max-width:1320px;margin:0 auto;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.top .in{max-width:1320px;margin:0 auto;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}.top .in .nav{margin-left:auto}
 .wrap{max-width:1320px;margin:0 auto;padding:28px 24px 64px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 28px}
 .kpis div{border:1px solid var(--line);padding:18px 18px 16px;background:var(--carbon2)}
@@ -54,15 +54,17 @@ textarea{padding:12px 14px;min-height:110px;resize:vertical}
 @media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}.det{position:static}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.row{grid-template-columns:10px minmax(0,1fr) 84px}.row .c3,.row .c4{display:none}.top .in,.wrap{padding-left:16px;padding-right:16px}}
 </style>
-<header class="top"><div class="in"><div class="brand"><svg viewBox="-240 -150 480 300" aria-hidden="true"><ellipse rx="229" ry="139" fill="none" stroke="#AA4A36" stroke-width="22"/><path fill="#AA4A36" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>SALAVERA</div><div style="display:flex;gap:8px"><button class="btn sm" id="csv">Exportar CSV</button><button class="btn sm" id="out">Salir</button></div></div></header>
-<main class="wrap">
-<span class="kicker">Panel privado</span><h1 style="font-size:clamp(32px,4vw,48px);margin-top:8px">Contactos de la web</h1>
+<header class="top"><div class="in"><div class="brand"><svg viewBox="-240 -150 480 300" aria-hidden="true"><ellipse rx="229" ry="139" fill="none" stroke="#AA4A36" stroke-width="22"/><path fill="#AA4A36" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>SALAVERA</div><nav class="nav" id="nav" aria-label="Secciones del panel"><button data-v="contactos" aria-pressed="true">Contactos</button><button data-v="pres" aria-pressed="false">Presupuestos</button></nav><button class="btn sm" id="out">Salir</button></div></header>
+<main class="wrap" id="vContactos">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px"><div><span class="kicker">Panel privado</span><h1 style="font-size:clamp(32px,4vw,48px);margin-top:8px">Contactos de la web</h1></div><button class="btn sm" id="csv">Exportar CSV</button></div>
 <div class="kpis"><div><b id="k1">—</b><span>Sin responder</span></div><div><b id="k2">—</b><span>Este mes</span></div><div><b id="k3">—</b><span>Presupuestos enviados</span></div><div><b id="k4">—</b><span>Total recibidos</span></div></div>
 <div class="tools"><input id="q" type="search" placeholder="Buscar por nombre, email, tipo o mensaje" aria-label="Buscar contactos"><select id="ft" aria-label="Filtrar por tipo de proyecto"><option value="">Todos los tipos</option></select></div>
 <div class="tabs" id="tabs" role="group" aria-label="Filtrar por estado"></div>
 <div class="grid"><div class="list" id="list"></div><aside class="det" id="det"><p style="color:var(--soft);margin:0">Elige un contacto para ver el detalle.</p></aside></div>
 </main>
+<main class="wrap" id="vPres" hidden></main>
 </div>
+<script src="presupuestos.js?v=2"></script>
 <script>
 const API='https://salavera-panel.info-salaveraphoto.workers.dev';
 const TK='slvr_panel';
@@ -98,19 +100,20 @@ const detail=id=>{
  $('#det').innerHTML='<span class="kicker">'+esc(x.tipo||'Contacto')+'</span><h2 style="font-size:28px;margin:8px 0 4px">'+esc(x.nombre)+'</h2><small style="color:var(--soft)">Recibido el '+when(x.creado)+(x.canal?' · eligió '+esc(x.canal):'')+'</small>'
  +'<dl><dt>Email</dt><dd>'+esc(x.email||'—')+'</dd><dt>Teléfono</dt><dd>'+esc(x.telefono||'—')+'</dd><dt>Fecha</dt><dd>'+esc(x.fecha||'—')+'</dd><dt>Lugar</dt><dd>'+esc(x.lugar||'—')+'</dd><dt>Presupuesto</dt><dd>'+esc(x.presupuesto||'Prefiere hablarlo')+'</dd></dl>'
  +'<p class="msg">'+esc(x.mensaje)+'</p>'
- +'<div class="acts">'+(wa?'<a class="btn solid sm" target="_blank" rel="noopener" href="'+esc(wa)+'">Responder por WhatsApp</a>':'')+(ml?'<a class="btn sm" href="'+esc(ml)+'">Responder por email</a>':'')+'</div>'
+ +'<div class="acts">'+(wa?'<a class="btn solid sm" target="_blank" rel="noopener" href="'+esc(wa)+'">Responder por WhatsApp</a>':'')+(ml?'<a class="btn sm" href="'+esc(ml)+'">Responder por email</a>':'')+'<button class="btn sm" id="dqp">Crear presupuesto</button></div>'
  +'<label style="display:grid;gap:8px;font-weight:700;margin-bottom:12px">Estado<select id="dst">'+Object.entries(ST).map(([k,l])=>'<option value="'+k+'"'+(k===x.estado?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'
  +'<label style="display:grid;gap:8px;font-weight:700">Notas internas<textarea id="dno" placeholder="Llamada pendiente, presupuesto enviado el…">'+esc(x.notas||'')+'</textarea></label><p class="saved" id="sv"></p>';
  document.querySelectorAll('.row').forEach(r=>r.setAttribute('aria-current',+r.dataset.id===id));
  const save=async body=>{$('#sv').textContent='Guardando…';const r=await fetch(API+'/api/leads/'+id,{method:'PATCH',headers:{...H(),'content-type':'application/json'},body:JSON.stringify(body)});if(r.ok){Object.assign(x,body);$('#sv').textContent='Guardado';if(body.estado)render()}else $('#sv').textContent='No se ha podido guardar'};
  $('#dst').onchange=e=>save({estado:e.target.value});
+ $('#dqp').onclick=()=>SLVRQ.fromLead(x);
  let t;$('#dno').oninput=e=>{clearTimeout(t);t=setTimeout(()=>save({notas:e.target.value}),700)};
 };
 $('#list').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)detail(+r.dataset.id)});
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){estado=b.dataset.k;render()}});
 $('#q').addEventListener('input',render);$('#ft').addEventListener('change',render);
-$('#csv').addEventListener('click',()=>{const cols=['creado','nombre','email','telefono','tipo','fecha','lugar','presupuesto','mensaje','estado','notas'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[cols.join(';'),...L.map(x=>cols.map(c=>q(x[c])).join(';'))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\ufeff'+csv],{type:'text/csv'}));a.download='contactos-salavera.csv';a.click()});
-document.getElementById('out').onclick=logout;load();setInterval(load,60000);
+$('#csv').addEventListener('click',()=>{const cols=['creado','nombre','email','telefono','tipo','fecha','lugar','presupuesto','mensaje','estado','notas'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[cols.join(';'),...L.map(x=>cols.map(c=>q(x[c])).join(';'))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='contactos-salavera.csv';a.click()});
+document.getElementById('out').onclick=logout;window.addEventListener('slvr:leads',load);SLVRQ.init();load();setInterval(load,60000);
 }
 }
 document.getElementById('lf').addEventListener('submit',async e=>{

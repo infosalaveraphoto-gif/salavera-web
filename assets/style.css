@@ -368,3 +368,6 @@ body.ready .hero .hl>span>span,body.ready .hero .hi{transform:none;opacity:1}
 .track span{display:block;line-height:1;padding:0;transform:translateY(.04em)}
 .track i{display:flex;align-items:center;justify-content:center;padding:0;margin:0 clamp(22px,2.6vw,40px);width:clamp(14px,1.5vw,20px);height:clamp(14px,1.5vw,20px);color:var(--mostaza);font-size:0}
 .track i svg{width:100%;height:100%;display:block}
+.marquee .track{flex:none;width:max-content}
+.track span,.track i{flex:none}
+.track span{white-space:nowrap}

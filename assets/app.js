@@ -30,9 +30,9 @@ addEventListener('load',()=>{if(cio)$$('[data-count]').forEach(el=>cio.observe(e
 const slides=$('#slides');
 if(slides){
  const H=(typeof HERO!=='undefined'?HERO:[]).map(s=>bySlug[s]).filter(Boolean);
- slides.innerHTML=H.map((p,i)=>`<img src="${esc(p.cover)}" alt="" ${i?'loading="lazy"':'fetchpriority="high"'}>`).join('');
+ slides.innerHTML=H.map((p,i)=>{const src=esc(HERO_IMG[p.slug]?CDN+HERO_IMG[p.slug]:p.cover),ld=i?'loading="lazy"':'fetchpriority="high"';return `<div class="sl"><img class="bl" src="${src}" alt="" ${ld}><img class="fg" src="${src}" alt="" ${ld} style="--pos:${esc(HERO_POS[p.slug]||'50% 30%')}"></div>`}).join('');
  $('#dots').innerHTML=H.map(p=>`<button aria-label="Ver ${esc(p.t)}"></button>`).join('');
- const im=$$('#slides img'),dt=$$('#dots button');let cur=-1,tm;
+ const im=$$('#slides .sl'),dt=$$('#dots button');let cur=-1,tm;
  const show=i=>{cur=(i+H.length)%H.length;im.forEach((x,k)=>x.classList.toggle('on',k===cur));dt.forEach((x,k)=>x.classList.toggle('on',k===cur));const a=$('#nowLink');a.textContent=H[cur].t;a.href=B+'trabajo/'+H[cur].slug+'/'};
  const play=()=>{clearInterval(tm);tm=setInterval(()=>show(cur+1),6000)};
  dt.forEach((d,k)=>d.addEventListener('click',()=>{show(k);play()}));show(0);play();

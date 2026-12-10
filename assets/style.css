@@ -373,3 +373,15 @@ body.ready .hero .hl>span>span,body.ready .hero .hi{transform:none;opacity:1}
 .track span{white-space:nowrap}
 .pmeta.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.pmeta.three{grid-template-columns:minmax(0,1fr)}.pmeta.three div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}}
+/* Hero: foto entera a la derecha + fondo desenfocado de la misma foto */
+.slides .sl{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
+.slides .sl.on{opacity:1}
+.slides .sl img{position:absolute;opacity:1;transform:none;transition:none}
+.slides .sl .bl{inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);max-width:none;object-fit:cover;filter:blur(30px) brightness(.5) saturate(1.15)}
+.slides .sl .fg{top:76px;right:0;left:auto;height:calc(100% - 76px);width:auto;max-width:78%;object-fit:contain;object-position:100% 50%;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%);mask-image:linear-gradient(90deg,transparent 0,#000 16%);transform:scale(1.035);transform-origin:100% 50%;transition:transform 7s linear}
+.slides .sl.on .fg{transform:none}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+ .slides .sl .fg{inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--pos,50% 30%);-webkit-mask-image:none;mask-image:none}
+ .slides .sl .bl{display:none}
+}
+@media (prefers-reduced-motion:reduce){.slides .sl .fg{transform:none}}

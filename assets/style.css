@@ -295,3 +295,59 @@ footer{background:var(--carbon2);padding:72px 0 32px;font-size:14px}
 .legal h2{font-size:clamp(22px,2.4vw,28px);margin:36px 0 10px}.legal h2:first-child{margin-top:0}
 .legal p{font-size:17px;color:rgba(232,220,197,.86);max-width:68ch}
 #cmsg.ok{color:#9fc28a}
+
+/* ===== Inicio: bloques de color corporativo ===== */
+.band.light{background:var(--marfil);color:var(--carbon)}
+.band.light .kicker{color:var(--oxido)}
+.band.light .lead{color:rgba(40,39,35,.78)}
+.band.light .link{border-color:var(--oxido)}.band.light .link:hover{color:var(--oxido)}
+.band.light .figs div{border-color:rgba(40,39,35,.16);background:rgba(255,255,255,.28)}
+.band.light .figs span{color:rgba(40,39,35,.7)}
+.band.tabaco{background:var(--tabaco)}
+.band.tabaco .kicker{color:var(--mostaza)}
+.band.tabaco .clip .vm{color:rgba(232,220,197,.75)}
+.band.kraft{background:var(--kraft);color:var(--carbon)}
+.band.kraft .kicker{color:var(--carbon);opacity:.72}
+.band.kraft .lead{color:rgba(40,39,35,.8)}
+.band.kraft .svc{background:rgba(40,39,35,.22);border-color:rgba(40,39,35,.22)}
+.band.kraft .svc a{background:var(--kraft);color:var(--carbon);position:relative;overflow:hidden;isolation:isolate}
+.band.kraft .svc a::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--carbon);transform:scaleY(0);transform-origin:50% 100%;transition:transform .5s var(--ease)}
+.band.kraft .svc a:hover::before,.band.kraft .svc a:focus-visible::before{transform:none}
+.band.kraft .svc a{transition:color .35s}
+.band.kraft .svc a:hover,.band.kraft .svc a:focus-visible{color:var(--marfil);background:var(--kraft)}
+.band.kraft .svc .n{color:var(--carbon);transition:color .35s}.band.kraft .svc a:hover .n{color:var(--mostaza)}
+.band.kraft .svc p{color:rgba(40,39,35,.78);transition:color .35s}.band.kraft .svc a:hover p{color:var(--soft)}
+.band.kraft .svc .more{display:inline-flex;gap:6px;transition:transform .35s var(--ease)}.band.kraft .svc a:hover .more{transform:translateX(6px)}
+.band:is(.light,.kraft) .btn{border-color:var(--carbon);color:var(--carbon)}
+.band:is(.light,.kraft) .btn:hover{background:var(--carbon);color:var(--marfil)}
+.marquee{background:var(--oxido);border:0}
+.marquee .track i{color:var(--mostaza)}
+.marquee:hover .track{animation-play-state:paused}
+
+/* ===== Animaciones ===== */
+.prog{position:fixed;left:0;top:0;height:3px;width:100%;z-index:80;background:var(--oxido);transform:scaleX(var(--p,0));transform-origin:0 50%;pointer-events:none}
+.reveal{transition-delay:calc(var(--i,0) * 80ms)}
+.shead.reveal .h2{clip-path:inset(0 0 100% 0);transform:translateY(30%);transition:clip-path .9s var(--ease) .1s,transform .9s var(--ease) .1s}
+.shead.reveal.on .h2{clip-path:inset(0 0 -10% 0);transform:none}
+.kicker{position:relative}
+.reveal .kicker::after{content:"";display:inline-block;vertical-align:middle;width:0;height:1.5px;margin-left:12px;background:currentColor;transition:width .8s var(--ease) .3s}
+.reveal.on .kicker::after{width:36px}
+/* Entrada del hero */
+.hero .hl>span{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.hero .hl>span>span{display:inline-block;transform:translateY(105%);transition:transform 1.1s var(--ease);transition-delay:calc(.25s + var(--d) * 120ms)}
+.hero .hi{opacity:0;transform:translateY(18px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:calc(.25s + var(--d) * 120ms)}
+body.ready .hero .hl>span>span,body.ready .hero .hi{transform:none;opacity:1}
+.hero .slides{will-change:transform}
+.hero .scrollcue{position:absolute;right:max(5vw,18px);bottom:clamp(110px,14vw,150px);z-index:2;width:1.5px;height:64px;background:rgba(232,220,197,.25);overflow:hidden}
+.hero .scrollcue::after{content:"";position:absolute;left:0;right:0;top:0;height:40%;background:var(--marfil);animation:cue 2.2s var(--ease) infinite}
+@keyframes cue{from{transform:translateY(-100%)}to{transform:translateY(260%)}}
+/* Tarjetas y portadas */
+.card{clip-path:inset(0 0 0 0)}
+.card.reveal{transform:translateY(40px) scale(.98)}
+.card.reveal.on{transform:none}
+.cov .art{transition:transform .5s var(--ease),box-shadow .5s}
+.cov:hover .art{transform:translateY(-6px) rotate(-1deg);box-shadow:0 24px 44px rgba(0,0,0,.45)}
+.figs b{font-variant-numeric:tabular-nums}
+.btn.solid{position:relative;overflow:hidden;isolation:isolate}
+@media (prefers-reduced-motion:reduce){.hero .hl>span>span,.hero .hi{transform:none;opacity:1}.shead.reveal .h2{clip-path:none;transform:none}.prog,.hero .scrollcue{display:none}}
+@media(max-width:700px){.hero .scrollcue{display:none}}

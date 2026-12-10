@@ -14,8 +14,17 @@ burger&&burger.addEventListener('click',()=>{const o=nav.classList.toggle('open'
 
 // Aparición al hacer scroll
 const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'}):null;
-const watch=()=>$$('.reveal:not(.on)').forEach(el=>io?io.observe(el):el.classList.add('on'));
+const watch=()=>$$('.reveal:not(.on)').forEach(el=>{if(!el.style.getPropertyValue('--i')){const sib=[...el.parentNode.children].filter(c=>c.classList.contains('reveal'));el.style.setProperty('--i',Math.max(0,sib.indexOf(el))%6)}io?io.observe(el):el.classList.add('on')});
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Entrada de la portada
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ready')));
+// Barra de progreso y parallax del hero
+{const pr=$('#prog'),sl=$('#slides');let tk=0;const f=()=>{tk=0;const h=document.documentElement.scrollHeight-innerHeight;pr&&pr.style.setProperty('--p',h>0?(scrollY/h).toFixed(4):0);if(sl&&!RM&&scrollY<innerHeight*1.2)sl.style.transform=`translate3d(0,${(scrollY*.3).toFixed(1)}px,0)`};addEventListener('scroll',()=>{if(!tk){tk=1;requestAnimationFrame(f)}},{passive:true});f()}
+// Cifras que cuentan
+const countUp=el=>{const m=el.textContent.trim().match(/^([^\d]*)([\d.,]+)(.*)$/);if(!m||RM)return;const raw=m[2],dec=raw.includes(',')?raw.split(',')[1].length:0,n=parseFloat(raw.replace(/\./g,'').replace(',','.'));if(!isFinite(n))return;const t0=performance.now(),D=1600;const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=m[1]+(n*e).toLocaleString('es-ES',{minimumFractionDigits:dec,maximumFractionDigits:dec,useGrouping:n>=1e4})+m[3];if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+const cio='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){cio.unobserve(e.target);setTimeout(()=>countUp(e.target),250)}}),{threshold:.6}):null;
 watch();
+addEventListener('load',()=>{if(cio)$$('[data-count]').forEach(el=>cio.observe(el))});
 
 // Hero
 const slides=$('#slides');
@@ -77,7 +86,7 @@ if(typeof ALL_CLIPS!=='undefined'){
  const ico='<span class="play"><span><svg width="20" height="20" viewBox="0 0 22 22"><path d="M7 4l12 7-12 7z" fill="#E8DCC5"/></svg></span></span>';
  const card=(c,rank,big)=>`<div class="clip"><button class="frame" data-id="${esc(c.id)}" aria-label="Reproducir ${esc(c.t)}"><img src="https://i.ytimg.com/vi/${esc(c.id)}/${big?'hqdefault':'mqdefault'}.jpg" alt="" loading="lazy">${rank?`<span class="rank">#${rank}</span>`:''}${ico}</button><p>${esc(c.t)}</p><div class="vm"><span><b>${fmt(c.v)}</b> visualizaciones</span><span>${c.y}</span></div></div>`;
  const t7=$('#top7');if(t7)t7.innerHTML=byV.slice(0,7).map((c,i)=>card(c,i+1,true)).join('');
- const t3=$('#top3');if(t3)t3.innerHTML=byV.slice(0,3).map((c,i)=>card(c,i+1,true)).join('');
+ const t3=$('#top3');if(t3){t3.innerHTML=byV.slice(0,3).map((c,i)=>card(c,i+1,true)).join('');t3.querySelectorAll('.clip').forEach(c=>c.classList.add('reveal'));watch()}
  const all=$('#all');
  if(all){
   const art={};V.forEach(c=>art[c.a]=(art[c.a]||0)+c.v);

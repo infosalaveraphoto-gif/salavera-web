@@ -19,10 +19,18 @@ const SCHEMA_P = `CREATE TABLE IF NOT EXISTS presupuestos (
   lead_id INTEGER, datos TEXT
 )`;
 const ESTADOS_P = ['borrador', 'enviado', 'aceptado', 'rechazado'];
+const SCHEMA_F = `CREATE TABLE IF NOT EXISTS facturas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado TEXT NOT NULL, actualizado TEXT,
+  num TEXT, cliente TEXT, titulo TEXT,
+  estado TEXT NOT NULL DEFAULT 'borrador', total REAL DEFAULT 0,
+  lead_id INTEGER, presupuesto_id INTEGER, vence TEXT, datos TEXT
+)`;
+const ESTADOS_F = ['borrador', 'emitida', 'pagada', 'anulada'];
 
 let ready = false;
 async function db(env) {
-  if (!ready) { await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_P)]); ready = true; }
+  if (!ready) { await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_P), env.DB.prepare(SCHEMA_F)]); ready = true; }
   return env.DB;
 }
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
@@ -82,7 +90,7 @@ export default {
       const exp = Date.now() + 1000 * 60 * 60 * 24 * 30;
       return json({ ok: true, token: exp + '.' + await sign(env.PANEL_PASSWORD, 'panel:' + exp) }, 200, cors(req));
     }
-    if ((p.startsWith('/api/leads') || p.startsWith('/api/presupuestos')) && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    if ((p.startsWith('/api/leads') || p.startsWith('/api/presupuestos') || p.startsWith('/api/facturas')) && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
 
     // Login del panel
     if (p === '/login' && req.method === 'POST') {
@@ -149,6 +157,43 @@ export default {
     }
     if (mp && req.method === 'DELETE') {
       await (await db(env)).prepare('DELETE FROM presupuestos WHERE id=?').bind(+mp[1]).run();
+      return json({ ok: true }, 200, cors(req));
+    }
+
+    // Facturas
+    const fac = (d) => {
+      const datos = JSON.stringify(d.datos ?? {});
+      if (datos.length > 900000) return null;
+      return [clip(d.num, 40), clip(d.cliente, 160), clip(d.titulo, 200), ESTADOS_F.includes(d.estado) ? d.estado : 'borrador', Number(d.total) || 0, d.lead_id ? +d.lead_id : null, d.presupuesto_id ? +d.presupuesto_id : null, clip(d.vence, 20), datos];
+    };
+    if (p === '/api/facturas' && req.method === 'GET') {
+      const { results } = await (await db(env)).prepare('SELECT id,creado,actualizado,num,cliente,titulo,estado,total,lead_id,presupuesto_id,vence FROM facturas ORDER BY num DESC, creado DESC LIMIT 5000').all();
+      return json({ ok: true, facturas: results }, 200, cors(req));
+    }
+    if (p === '/api/facturas' && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
+      const v = fac(d); if (!v) return json({ ok: false, error: 'La factura es demasiado grande' }, 413, cors(req));
+      const now = new Date().toISOString();
+      const r = await (await db(env)).prepare('INSERT INTO facturas (creado,actualizado,num,cliente,titulo,estado,total,lead_id,presupuesto_id,vence,datos) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(now, now, ...v).run();
+      return json({ ok: true, id: r.meta.last_row_id }, 200, cors(req));
+    }
+    const mf = p.match(/^\/api\/facturas\/(\d+)$/);
+    if (mf && req.method === 'GET') {
+      const row = await (await db(env)).prepare('SELECT * FROM facturas WHERE id=?').bind(+mf[1]).first();
+      if (!row) return json({ ok: false, error: 'No encontrada' }, 404, cors(req));
+      try { row.datos = JSON.parse(row.datos || '{}'); } catch { row.datos = {}; }
+      return json({ ok: true, factura: row }, 200, cors(req));
+    }
+    if (mf && req.method === 'PUT') {
+      let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
+      const v = fac(d); if (!v) return json({ ok: false, error: 'La factura es demasiado grande' }, 413, cors(req));
+      await (await db(env)).prepare('UPDATE facturas SET actualizado=?,num=?,cliente=?,titulo=?,estado=?,total=?,lead_id=?,presupuesto_id=?,vence=?,datos=? WHERE id=?').bind(new Date().toISOString(), ...v, +mf[1]).run();
+      return json({ ok: true }, 200, cors(req));
+    }
+    if (mf && req.method === 'DELETE') {
+      const row = await (await db(env)).prepare('SELECT estado FROM facturas WHERE id=?').bind(+mf[1]).first();
+      if (row && row.estado !== 'borrador') return json({ ok: false, error: 'Solo se pueden eliminar borradores. Una factura emitida se anula.' }, 409, cors(req));
+      await (await db(env)).prepare('DELETE FROM facturas WHERE id=?').bind(+mf[1]).run();
       return json({ ok: true }, 200, cors(req));
     }
     return json({ ok: false, error: 'No encontrado' }, 404, cors(req));

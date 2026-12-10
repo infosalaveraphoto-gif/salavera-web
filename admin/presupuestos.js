@@ -288,7 +288,7 @@ ${d.destX ? `<div class="s-dest"><b>${esc(d.destT)}</b><div>${T(d.destX)}</div><
     const d = cur.d, v = view();
     v.innerHTML = `<div class="qbar"><button class="btn sm" id="qback">← Presupuestos</button><h2 id="qtit"></h2><span class="saved" id="qsv" style="min-height:0"></span>
 <select id="qst" aria-label="Estado del presupuesto">${Object.entries(ST).map(([k, l]) => `<option value="${k}"${k === cur.estado ? ' selected' : ''}>${l}</option>`).join('')}</select>
-<button class="btn sm" id="qdup">Duplicar</button><button class="btn sm" id="qdel">Eliminar</button><button class="btn solid sm" id="qpdf">Exportar PDF</button></div>
+<button class="btn sm" id="qfac">Crear factura</button><button class="btn sm" id="qdup">Duplicar</button><button class="btn sm" id="qdel">Eliminar</button><button class="btn solid sm" id="qpdf">Exportar PDF</button></div>
 <div class="qed"><form class="qform" id="qf" onsubmit="return false">
 ${sec('Cliente y datos', `${F('cliente', 'Cliente')}
 <label>Diseño<select data-k="tema"><option value="salavera"${d.tema !== 'clasico' ? ' selected' : ''}>SALAVERA · plantilla oficial (4 páginas)</option><option value="clasico"${d.tema === 'clasico' ? ' selected' : ''}>Clásico · marino y dorado (3 páginas)</option></select></label>
@@ -356,6 +356,7 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
       try { if (cur.id) await req('/api/presupuestos/' + cur.id, { method: 'DELETE' }); cur = null; await loadList(); renderList(); } catch (e) { status('No se ha podido eliminar'); }
     };
     $('#qpdf').onclick = exportPDF;
+    $('#qfac').onclick = async () => { if (dirty || !cur.id) await save(); if (window.SLVRF) window.SLVRF.fromQuote({ id: cur.id, lead_id: cur.lead_id, d: clone(cur.d) }); };
     $('#qlogo').onchange = e => { const file = e.target.files[0]; if (file) logo(file); };
     const nl = $('#qnologo'); if (nl) nl.onclick = () => { cur.d.logo = ''; touch(); editor(); };
   }
@@ -433,10 +434,12 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
 
   // ---------- Navegación Contactos / Presupuestos ----------
   function show(which) {
-    $('#vContactos').hidden = which !== 'contactos'; view().hidden = which !== 'pres';
+    const V = { contactos: '#vContactos', pres: '#vPres', fact: '#vFact' };
+    Object.entries(V).forEach(([k, s]) => { const el = $(s); if (el) el.hidden = k !== which; });
     document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === which));
-    try { history.replaceState(null, '', which === 'pres' ? '#presupuestos' : '#'); } catch (e) { }
+    try { history.replaceState(null, '', which === 'pres' ? '#presupuestos' : which === 'fact' ? '#facturas' : '#'); } catch (e) { }
     if (which === 'pres' && !cur) loadList();
+    if (which === 'fact' && window.SLVRF) window.SLVRF.enter();
     window.scrollTo(0, 0);
   }
   window.addEventListener('resize', () => { if (cur) schedulePreview(); });
@@ -445,9 +448,9 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
   window.SLVRQ = {
     init() {
       document.querySelectorAll('#nav button').forEach(b => b.onclick = () => show(b.dataset.v));
-      show(location.hash === '#presupuestos' ? 'pres' : 'contactos');
+      show(location.hash === '#presupuestos' ? 'pres' : location.hash === '#facturas' ? 'fact' : 'contactos');
     },
-    fromLead
+    fromLead, show
   };
   window.__qsheet = render; window.__qfit = fit; window.__qfill = fill; window.__qcalc = calc; window.__qeur = eur;
 })();

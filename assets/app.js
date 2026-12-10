@@ -26,7 +26,7 @@ const cio='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEa
 watch();
 addEventListener('load',()=>{if(cio)$$('[data-count]').forEach(el=>cio.observe(el))});
 // Aparición automática en toda la web
-const AUTO='.reel,.shead,.chips,.tools,.achips,.count,.gal img,.vids>*,.clip,.cov,.pmeta>div,.steps li,.dlist li,.field,.consent,.cform .cta,.fgrid>div,.fbase,.about figure,.about .txt>*,.clients,.legal>*,.covgrid>*,.player,.pnav a,.ctaband .wrap>*,.contact>*';
+const AUTO='.reel,.shead,.chips,.tools,.achips,.count,.gal img,.vids>*,.clip,.cov,.pmeta>div,.steps li,.dlist li,.field,.consent,.cform .cta,.fgrid>div,.fbase,.about figure,.about .txt>*,.clients,.legal>*,.covgrid>*,.player,.pnav a,.ctaband .wrap>*,.contact>*,.steps li,.incs .inc';
 let autoT=0;const auto=()=>{autoT=0;$$(AUTO).forEach(el=>{if(!el.classList.contains('reveal')&&!el.closest('.hero,.lb,.reveal,.reel'))el.classList.add('reveal')});watch()};
 auto();
 if('MutationObserver' in window)new MutationObserver(()=>{if(!autoT)autoT=requestAnimationFrame(auto)}).observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
@@ -143,6 +143,7 @@ if(covHost&&typeof COVERS!=='undefined'){
 const API='https://salavera-panel.info-salaveraphoto.workers.dev/api/contacto';
 const form=$('#cform');
 if(form){
+ {const q=new URLSearchParams(location.search),t=q.get('tipo'),m=q.get('modalidad');if(t){const o=form.querySelector(`#f3 option[data-k="${CSS.escape(t)}"]`);if(o)o.selected=true}if(m==='mensual'||(t==='redes'&&!m)){const r=form.querySelector('input[name=modalidad][value="Apoyo mensual"]');if(r)r.checked=true}}
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   const msg=$('#cmsg');msg.className='';
@@ -151,7 +152,7 @@ if(form){
   if(!d.email&&!d.telefono){msg.textContent='Déjame un email o un teléfono para poder responderte.';return}
   if(!d.consentimiento){msg.textContent='Para enviarlo tienes que aceptar la política de privacidad.';return}
   const via=e.submitter&&e.submitter.value==='wa'?'whatsapp':'formulario';
-  const txt=`Hola Daniel, soy ${d.nombre}.\nProyecto: ${d.tipo}${d.fecha?`\nFecha: ${d.fecha}`:''}${d.lugar?`\nLugar: ${d.lugar}`:''}${d.presupuesto?`\nPresupuesto: ${d.presupuesto}`:''}\n\n${d.mensaje}`;
+  const txt=`Hola Daniel, soy ${d.nombre}.\nProyecto: ${d.tipo}${d.modalidad?` (${d.modalidad.toLowerCase()})`:''}${d.fecha?`\nFecha: ${d.fecha}`:''}${d.lugar?`\nLugar: ${d.lugar}`:''}${d.presupuesto?`\nPresupuesto: ${d.presupuesto}`:''}\n\n${d.mensaje}`;
   const waUrl=`https://wa.me/34608408012?text=${encodeURIComponent(txt)}`;
   const win=via==='whatsapp'?window.open('about:blank','_blank'):null;
   const btns=form.querySelectorAll('button');btns.forEach(b=>b.disabled=true);msg.textContent='Enviando…';

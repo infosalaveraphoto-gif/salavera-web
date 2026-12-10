@@ -30,7 +30,11 @@ const ESTADOS_F = ['borrador', 'emitida', 'pagada', 'anulada'];
 
 let ready = false;
 async function db(env) {
-  if (!ready) { await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_P), env.DB.prepare(SCHEMA_F)]); ready = true; }
+  if (!ready) {
+    await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_P), env.DB.prepare(SCHEMA_F)]);
+    try { await env.DB.prepare('ALTER TABLE leads ADD COLUMN modalidad TEXT').run(); } catch (e) { /* ya existe */ }
+    ready = true;
+  }
   return env.DB;
 }
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
@@ -76,8 +80,8 @@ export default {
       if (!clip(d.nombre, 120) || !clip(d.mensaje, 4000)) return json({ ok: false, error: 'Falta el nombre o el mensaje' }, 400, cors(req));
       if (!d.consentimiento) return json({ ok: false, error: 'Falta aceptar la política de privacidad' }, 400, cors(req));
       const now = new Date().toISOString();
-      await (await db(env)).prepare('INSERT INTO leads (creado,nombre,email,telefono,tipo,fecha,lugar,presupuesto,mensaje,canal,origen,actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(now, clip(d.nombre, 120), clip(d.email, 160), clip(d.telefono, 40), clip(d.tipo, 80), clip(d.fecha, 80), clip(d.lugar, 120), clip(d.presupuesto, 60), clip(d.mensaje, 4000), clip(d.canal, 20), clip(req.headers.get('origin'), 80), now).run();
+      await (await db(env)).prepare('INSERT INTO leads (creado,nombre,email,telefono,tipo,fecha,lugar,presupuesto,mensaje,canal,origen,actualizado,modalidad) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(now, clip(d.nombre, 120), clip(d.email, 160), clip(d.telefono, 40), clip(d.tipo, 80), clip(d.fecha, 80), clip(d.lugar, 120), clip(d.presupuesto, 60), clip(d.mensaje, 4000), clip(d.canal, 20), clip(req.headers.get('origin'), 80), now, clip(d.modalidad, 40)).run();
       return json({ ok: true }, 200, cors(req));
     }
 

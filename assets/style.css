@@ -526,3 +526,27 @@ body.leaving{opacity:0}
  .hero::after{background:linear-gradient(180deg,rgba(29,28,25,.5) 0,rgba(29,28,25,0) 90px,rgba(29,28,25,0) calc(min(56svh,510px) - 170px),rgba(29,28,25,1) min(56svh,510px))}
  .hero .scrollcue{display:none}
 }
+/* Caso real con capturas */
+.case{margin-top:clamp(36px,5vw,56px);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:center;padding:clamp(26px,4vw,48px);background:var(--carbon);border-left:4px solid var(--mostaza)}
+.case-t .kicker{color:var(--mostaza)}
+.case-t h3{margin-top:12px;font-size:clamp(28px,3.4vw,46px)}
+.case-t p{color:var(--soft);margin:10px 0 0;max-width:42ch}
+.case-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0 24px;border-top:1px solid var(--line);padding-top:20px}
+.case-m b{display:block;font:400 clamp(28px,3.4vw,46px)/1 'Archivo Black';color:var(--marfil)}
+.case-m div:first-child b{color:var(--mostaza)}
+.case-m span{display:block;margin-top:6px;font-size:13px;line-height:1.35;color:var(--soft)}
+.case-s{position:relative;padding:0 0 26px}
+.shot{margin:0;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45);transition:transform .6s var(--ease)}
+.shot img{display:block;width:100%;height:auto}
+.shot.s1{transform:rotate(-1.5deg)}
+.shot.s2{width:78%;margin:-26px 0 0 auto;position:relative;transform:rotate(1.5deg);border:3px solid var(--mostaza)}
+.case:hover .shot.s1{transform:rotate(0) translateY(-4px)}
+.case:hover .shot.s2{transform:rotate(0) translateY(-8px)}
+.case-s small{position:absolute;left:0;bottom:0;font-size:12px;color:var(--soft)}
+@media(max-width:900px){.case{grid-template-columns:minmax(0,1fr)}.case-m{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.case-m b{font-size:24px}.case-m span{font-size:12px}}
+.case-m b{font-size:clamp(24px,2.5vw,36px);white-space:nowrap}
+.shot.s2{width:90%;margin:-12px 0 0 auto}
+.case{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:480px){.case-m{gap:10px}.case-m b{font-size:22px}}
+@media(max-width:900px){.case{grid-template-columns:minmax(0,1fr)}}

@@ -30,6 +30,14 @@ const AUTO='.reel,.shead,.chips,.tools,.achips,.count,.gal img,.vids>*,.clip,.co
 let autoT=0;const auto=()=>{autoT=0;$$(AUTO).forEach(el=>{if(!el.classList.contains('reveal')&&!el.closest('.hero,.lb,.reveal,.reel'))el.classList.add('reveal')});watch()};
 auto();
 if('MutationObserver' in window)new MutationObserver(()=>{if(!autoT)autoT=requestAnimationFrame(auto)}).observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
+// Visores de capturas (caso Vaya Par)
+$$('.viewer').forEach(v=>{const q=x=>[...v.querySelectorAll(x)],tb=q('.vtabs button'),im=q('.screen img'),cp=q('.vcap p');let i=0,t=0,vis=false,man=false;const D=6000;v.style.setProperty('--vt',D+'ms');
+ const go=n=>{i=(n+tb.length)%tb.length;tb.forEach((b,k)=>b.setAttribute('aria-selected',k===i));im.forEach((x,k)=>x.hidden=k!==i);cp.forEach((x,k)=>x.hidden=k!==i);const b=tb[i];b.style.animation='none';b.offsetWidth;b.style.animation=''};
+ const loop=()=>{clearTimeout(t);if(vis&&!man&&!RM)t=setTimeout(()=>{go(i+1);loop()},D)};
+ tb.forEach((b,k)=>b.onclick=()=>{man=true;v.classList.add('paused');clearTimeout(t);go(k)});
+ if(RM)v.classList.add('paused');
+ if('IntersectionObserver' in window)new IntersectionObserver(es=>{vis=es[0].isIntersecting;loop()},{threshold:.35}).observe(v)});
+$$('.phone .pscreen').forEach(ps=>{const im=[...ps.querySelectorAll('img')];let i=0;im[0]&&im[0].classList.add('on');if(!RM&&im.length>1)setInterval(()=>{im[i].classList.remove('on');i=(i+1)%im.length;im[i].classList.add('on')},4000)});
 // Transición suave entre páginas
 if(!RM){document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||(u.pathname===location.pathname&&u.hash))return;if(/^(mailto|tel|https?:\/\/wa\.me)/.test(a.href))return;e.preventDefault();document.body.classList.add('leaving');setTimeout(()=>location.href=u.href,260)});
 addEventListener('pageshow',e=>{if(e.persisted)document.body.classList.remove('leaving')})}

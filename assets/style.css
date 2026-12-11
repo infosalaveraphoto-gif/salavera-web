@@ -631,3 +631,9 @@ html.intro #intro{display:block;position:fixed;inset:0;z-index:9999;background:#
 .ifoot{position:absolute;left:22px;top:30px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--soft)}
 @media(prefers-reduced-motion:reduce){#intro video{transition:none;transform:none}.icenter,.iseal{transition:none}}
 @media(max-width:560px){.ifoot{display:none}}
+.itop{position:absolute;top:14px;right:16px;z-index:2;display:flex;align-items:center;gap:6px}
+.itop .iskip{position:static}
+.imute{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(232,220,197,.25);background:rgba(27,26,23,.35);color:var(--marfil);cursor:pointer;backdrop-filter:blur(6px)}
+.imute:hover{border-color:var(--marfil)}
+.imute .woff{display:none}#intro.muted .imute .woff{display:inline}#intro.muted .imute .won{display:none}
+.icontact{background:rgba(27,26,23,.35);backdrop-filter:blur(6px)}

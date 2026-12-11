@@ -18,20 +18,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=16">
+<link rel="stylesheet" href="assets/style.css?v=17">
 <script>try{if(!sessionStorage.getItem("slvr-intro")&&!/[?&]sinintro/.test(location.search))document.documentElement.classList.add("intro")}catch(e){}</script>
 </head>
 <body>
 <div id="intro" aria-label="Cargando la web" data-src="assets/intro/reel.mp4" data-src-m="assets/intro/reel-movil.mp4">
- <video id="ivid" muted playsinline loop preload="auto" poster="assets/intro/reel-poster.jpg" aria-hidden="true"></video>
+ <video id="ivid" playsinline loop preload="auto" poster="assets/intro/reel-poster.jpg" aria-hidden="true"></video>
  <div class="ishade"></div>
- <button class="iskip" type="button" id="iskip">Saltar intro</button>
+ <div class="itop"><button class="imute" type="button" id="imute" aria-label="Silenciar" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="won" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="woff" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button class="iskip" type="button" id="iskip">Saltar intro</button></div>
  <div class="icenter">
   <svg class="iseal" viewBox="-250 -160 500 320" aria-label="SLVR"><ellipse class="iring" rx="229" ry="139" pathLength="100"/><path class="iletters" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>
   <div class="ipct" aria-live="polite"><span id="ipn">0</span><small>%</small></div>
   <div class="ibar"><i id="ibar"></i></div>
   <p class="ilbl" id="ilbl">Cargando el reel</p>
-  <div class="iacts"><button class="btn solid" type="button" id="ienter">Entrar a la web <span>→</span></button><button class="btn ghost isound" type="button" id="isound" aria-pressed="false">Activar sonido</button></div>
+  <div class="iacts"><button class="btn solid" type="button" id="ienter">Entrar a la web <span>→</span></button><a class="btn ghost icontact" id="icontact" href="contacto/">Contactar</a></div>
  </div>
  <span class="ifoot">Daniel Salavera · Reel</span>
 </div>
@@ -141,6 +141,6 @@
 <script>window.BASE="";</script>
 <script src="assets/data.js?v=8"></script>
 <script src="assets/clips.js?v=6"></script>
-<script src="assets/app.js?v=12"></script>
+<script src="assets/app.js?v=13"></script>
 </body>
 </html>

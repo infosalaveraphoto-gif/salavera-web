@@ -1,7 +1,8 @@
 // Pantalla de carga con el reel (solo portada, una vez por visita)
 (()=>{const I=document.getElementById('intro');if(!I||!document.documentElement.classList.contains('intro'))return;
  const V=document.getElementById('ivid'),N=document.getElementById('ipn'),BAR=document.getElementById('ibar'),RING=I.querySelector('.iring'),L=document.getElementById('ilbl');
- V.src=innerWidth<760?I.dataset.srcM:I.dataset.src;V.load();
+ const dpr=Math.min(devicePixelRatio||1,3),need=Math.max(innerHeight*dpr,innerWidth*dpr*9/16),mob=innerWidth<760,c=navigator.connection,slow=c&&(c.saveData||/2g/.test(c.effectiveType||''));
+ const q=slow?720:mob?(need>1300?1080:720):(need>1150?1440:1080);V.src=I.dataset.base+'reel-'+q+'.mp4?v=3';V.load();
  const t0=performance.now(),MIN=matchMedia("(prefers-reduced-motion: reduce)").matches?600:2600,MAX=9000;let shown=0,vid=0,page=document.readyState==='complete'?1:0,ended=false;
  addEventListener('load',()=>page=1);
  const upd=()=>{try{if(V.buffered.length&&V.duration){vid=Math.max(vid,Math.min(1,V.buffered.end(V.buffered.length-1)/Math.min(10,V.duration)))}}catch(e){}};

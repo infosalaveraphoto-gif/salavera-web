@@ -29,7 +29,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=window.BASE||'';
-const P=(typeof PROJECTS!=='undefined'?PROJECTS:[]).map(([slug,t,y,cat,cover,gal,vid,cats],i)=>({slug,t,y,cat,cover:CDN+cover,gal:gal.map(g=>CDN+g),vid,cats:cats||[cat],i}));
+const P=(typeof PROJECTS!=='undefined'?PROJECTS:[]).map(([slug,t,y,cat,cover,gal,vid,cats],i)=>({slug,t,y,cat,cover:/^(\/|https?:)/.test(cover)?cover:CDN+cover,gal:gal.map(g=>CDN+g),vid,cats:cats||[cat],i}));
 const bySlug=Object.fromEntries(P.map(p=>[p.slug,p]));
 const fmt=n=>n>=1e6?(n/1e6).toLocaleString('es-ES',{maximumFractionDigits:n>=1e7?0:1})+' M':n>=1e3?Math.round(n/1e3)+' mil':String(n);
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');

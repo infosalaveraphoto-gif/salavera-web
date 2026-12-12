@@ -653,3 +653,17 @@ html.intro #intro{display:block;position:fixed;inset:0;z-index:9999;background:#
 @media(max-width:900px){.ytgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.ytgrid{grid-template-columns:minmax(0,1fr)}}
 @media(hover:none){.ytplay{opacity:1;background:none}.ytplay svg{transform:scale(.7)}}
+
+/* ===== Serie TGB en YouTube: tráiler + portada ===== */
+.tgbintro{max-width:70ch;margin-bottom:28px}.tgbintro .lead{margin-top:10px}
+.tgbh{margin:0 0 14px;font-size:clamp(20px,2vw,26px)}
+.tgbrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);margin-top:clamp(32px,5vw,56px);align-items:start}
+.tgbrow.vert{grid-template-columns:minmax(0,360px) minmax(0,1fr)}
+.tgbcol{margin:0}
+.tgbcol figcaption{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);margin-bottom:12px}
+.tgbtrailer{border-radius:14px;overflow:hidden;background:#000;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.tgbtrailer video{display:block;width:100%;height:auto;max-height:80vh}
+.tgbthumb{display:block;border-radius:14px;overflow:hidden;margin-bottom:18px;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.tgbthumb img{display:block;width:100%;height:auto;transition:transform .6s var(--ease)}
+.tgbthumb:hover img{transform:scale(1.03)}
+@media(max-width:800px){.tgbrow,.tgbrow.vert{grid-template-columns:minmax(0,1fr)}.tgbrow.vert .tgbtrailer{max-width:380px;margin:0 auto}}

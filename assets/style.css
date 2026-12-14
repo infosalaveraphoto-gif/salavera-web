@@ -667,3 +667,12 @@ html.intro #intro{display:block;position:fixed;inset:0;z-index:9999;background:#
 .tgbthumb img{display:block;width:100%;height:auto;transition:transform .6s var(--ease)}
 .tgbthumb:hover img{transform:scale(1.03)}
 @media(max-width:800px){.tgbrow,.tgbrow.vert{grid-template-columns:minmax(0,1fr)}.tgbrow.vert .tgbtrailer{max-width:380px;margin:0 auto}}
+
+/* ===== Vídeo del panel y servicio de paneles ===== */
+.pvid .screen{aspect-ratio:16/9;background:#f6efe2}
+.pvid .screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.vpsub{margin:clamp(36px,5vw,56px) 0 16px;font-size:clamp(20px,2vw,26px)}
+.panelsvc{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,4vw,60px);align-items:center}
+.panelsvc .h2{margin:10px 0 16px}
+.panelsvc .lead{margin:0 0 22px}
+@media(max-width:900px){.panelsvc{grid-template-columns:minmax(0,1fr)}}

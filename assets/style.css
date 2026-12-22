@@ -684,3 +684,6 @@ html.intro #intro{display:block;position:fixed;inset:0;z-index:9999;background:#
 .pvid .snd.on{background:var(--oxido);border-color:var(--oxido)}
 .vpteaser .screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .vpteaser .device:not(.mini) .screen{aspect-ratio:16/9}
+.vidcta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 28px;margin-top:22px;padding:20px 24px;border:1px solid var(--line);border-radius:14px;background:rgba(232,220,197,.05)}
+.vidcta p{margin:0;max-width:58ch;color:var(--soft)}.vidcta p b{color:var(--marfil)}
+.vidcta .ctas{display:flex;flex-wrap:wrap;gap:10px}

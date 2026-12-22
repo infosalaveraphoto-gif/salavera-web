@@ -66,10 +66,17 @@ $$('.viewer').forEach(v=>{const q=x=>[...v.querySelectorAll(x)],tb=q('.vtabs but
  if('IntersectionObserver' in window)new IntersectionObserver(es=>{vis=es[0].isIntersecting;loop()},{threshold:.35}).observe(v)});
 $$('.phone .pscreen').forEach(ps=>{const im=[...ps.querySelectorAll('img')];let i=0;im[0]&&im[0].classList.add('on');if(!RM&&im.length>1)setInterval(()=>{im[i].classList.remove('on');i=(i+1)%im.length;im[i].classList.add('on')},4000)});
 // Vídeos del panel: se reproducen solos cuando están a la vista
-(()=>{const vs=[...document.querySelectorAll('.pvid video')];if(!vs.length)return;vs.forEach(v=>{v.muted=true});
+(()=>{const vs=[...document.querySelectorAll('.pvid video, .vpteaser video')];if(!vs.length)return;vs.forEach(v=>{v.muted=true});
  if(!('IntersectionObserver' in window)){vs.forEach(v=>v.play().catch(()=>{}));return}
  const io=new IntersectionObserver(es=>es.forEach(en=>{const v=en.target;if(en.isIntersecting){if(!v.dataset.user)v.play().catch(()=>{})}else v.pause()}),{threshold:.3});
  vs.forEach(v=>{io.observe(v);v.addEventListener('pause',()=>{if(document.visibilityState==='visible'&&v.getBoundingClientRect().bottom>0&&v.getBoundingClientRect().top<innerHeight)v.dataset.user=1});v.addEventListener('play',()=>{delete v.dataset.user})})})();
+// Botón de sonido en los vídeos de las webs
+document.querySelectorAll('.pvid .snd').forEach(bt=>{const v=bt.parentElement.querySelector('video');if(!v)return;
+ const upd=()=>{bt.setAttribute('aria-pressed',!v.muted);bt.textContent=v.muted?'Activar sonido':'Silenciar';bt.classList.toggle('on',!v.muted)};
+ bt.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const m=!v.muted;
+  document.querySelectorAll('.pvid video').forEach(o=>{if(o!==v)o.muted=true});
+  v.muted=m;if(!v.muted){v.volume=.9;delete v.dataset.user;v.play().catch(()=>{})}upd()});
+ v.addEventListener('volumechange',upd);upd()});
 // Transición suave entre páginas
 if(!RM){document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute('download'))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||(u.pathname===location.pathname&&u.hash))return;if(/^(mailto|tel|https?:\/\/wa\.me)/.test(a.href))return;e.preventDefault();document.body.classList.add('leaving');setTimeout(()=>location.href=u.href,260)});
 addEventListener('pageshow',e=>{if(e.persisted)document.body.classList.remove('leaving')})}

@@ -125,8 +125,12 @@ export default {
     if (m && req.method === 'PATCH') return capPatchLead(req, env, +m[1]);
 
     // Presupuestos
-    const pres = (d) => {
-      const datos = JSON.stringify(d.datos ?? {});
+    // La fecha de aceptación la pone el servidor y ya no se quita: un presupuesto aceptado alguna vez queda protegido aunque cambie de estado
+    const pres = (d, old) => {
+      const dd = d.datos && typeof d.datos === 'object' ? { ...d.datos } : {}; delete dd.aceptado_en;
+      const desde = old && presAceptado(old); if (desde || d.estado === 'aceptado') dd.aceptado_en = desde || new Date().toISOString();
+      if (desde && !d.lead_id) d.lead_id = old.lead_id;
+      const datos = JSON.stringify(dd);
       if (datos.length > 900000) return null;
       return [clip(d.num, 40), clip(d.cliente, 160), clip(d.titulo, 200), ESTADOS_P.includes(d.estado) ? d.estado : 'borrador', Number(d.total) || 0, d.lead_id ? +d.lead_id : null, datos];
     };
@@ -151,12 +155,17 @@ export default {
     }
     if (mp && req.method === 'PUT') {
       let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
-      const v = pres(d); if (!v) return json({ ok: false, error: 'El presupuesto es demasiado grande (revisa el logo)' }, 413, cors(req));
+      const old = await (await db(env)).prepare('SELECT estado,lead_id,actualizado,creado,datos FROM presupuestos WHERE id=?').bind(+mp[1]).first();
+      if (!old) return json({ ok: false, error: 'No encontrado' }, 404, cors(req));
+      const v = pres(d, old); if (!v) return json({ ok: false, error: 'El presupuesto es demasiado grande (revisa el logo)' }, 413, cors(req));
       await (await db(env)).prepare('UPDATE presupuestos SET actualizado=?,num=?,cliente=?,titulo=?,estado=?,total=?,lead_id=?,datos=? WHERE id=?').bind(new Date().toISOString(), ...v, +mp[1]).run();
       return json({ ok: true }, 200, cors(req));
     }
     if (mp && req.method === 'DELETE') {
-      await (await db(env)).prepare('DELETE FROM presupuestos WHERE id=?').bind(+mp[1]).run();
+      const row = await (await db(env)).prepare('SELECT estado,actualizado,creado,datos FROM presupuestos WHERE id=?').bind(+mp[1]).first();
+      if (row && presAceptado(row)) return json({ ok: false, error: 'Este presupuesto se aceptó y no se puede eliminar. Si ya no sigue adelante, márcalo como rechazado.' }, 409, cors(req));
+      if (await (await db(env)).prepare("SELECT id FROM facturas WHERE presupuesto_id=? AND estado<>'borrador' LIMIT 1").bind(+mp[1]).first()) return json({ ok: false, error: 'Este presupuesto tiene una factura emitida y no se puede eliminar.' }, 409, cors(req));
+      await (await db(env)).prepare("DELETE FROM presupuestos WHERE id=? AND estado<>'aceptado'").bind(+mp[1]).run();
       return json({ ok: true }, 200, cors(req));
     }
 
@@ -671,6 +680,7 @@ async function capPatchLead(req, env, id) {
   }
   if (d.archivado !== undefined) sets.archivado = d.archivado ? 1 : 0;
   for (const k of ['nombre', 'empresa', 'email', 'telefono', 'instagram', 'web_url']) if (d[k] !== undefined) sets[k] = clip(d[k], k === 'web_url' ? 200 : 160);
+  if (sets.email !== undefined && esPrueba(sets) && !esPrueba(cur)) return json({ ok: false, error: 'Ese correo es de un dominio reservado para pruebas. Un contacto real no se puede convertir en uno de prueba.' }, 400, cors(req));
   if (d.es_cliente !== undefined) {
     sets.es_cliente = d.es_cliente ? 1 : 0;
     if (d.es_cliente) { sets.cliente_desde = cur.cliente_desde || now; sets.etapa = 'ganado'; sets.estado = 'cerrado'; }
@@ -1805,27 +1815,32 @@ async function privGuard(D, id) {
 }
 // Documentos relacionados y qué obliga a conservar
 async function privDocs(D, l) {
-  const pre = (await D.prepare('SELECT id,num,cliente,titulo,estado,total,creado FROM presupuestos WHERE lead_id=?').bind(l.id).all()).results;
+  const sinDatos = x => { const { datos, ...r } = x; return { ...r, aceptado: !!presAceptado(x) }; };
+  const pre = (await D.prepare('SELECT id,num,cliente,titulo,estado,total,creado,datos FROM presupuestos WHERE lead_id=?').bind(l.id).all()).results.map(sinDatos);
   const fac = (await D.prepare('SELECT id,num,cliente,titulo,estado,total,creado FROM facturas WHERE lead_id=?').bind(l.id).all()).results;
   // Coincidencias sin enlazar: documentos hechos a mano que nombran a la persona
   const claves = [l.email, l.empresa, l.nombre].map(x => String(x || '').trim()).filter(x => x.length >= 5);
   const cand = { presupuestos: new Map(), facturas: new Map() };
   for (const t of ['presupuestos', 'facturas']) for (const k of claves) {
-    const q = (await D.prepare(`SELECT id,num,cliente,estado,total,creado FROM ${t} WHERE IFNULL(lead_id,0)<>? AND (instr(lower(IFNULL(cliente,'')),lower(?))>0 OR instr(lower(IFNULL(datos,'')),lower(?))>0) LIMIT 20`).bind(l.id, k, k).all()).results;
-    q.forEach(x => cand[t].set(x.id, x));
+    const q = (await D.prepare(`SELECT id,num,cliente,estado,total,creado,datos FROM ${t} WHERE IFNULL(lead_id,0)<>? AND (instr(lower(IFNULL(cliente,'')),lower(?))>0 OR instr(lower(IFNULL(datos,'')),lower(?))>0) LIMIT 20`).bind(l.id, k, k).all()).results;
+    q.map(sinDatos).forEach(x => cand[t].set(x.id, x));
   }
-  const fiscales = fac.filter(f => f.estado !== 'borrador'), aceptados = pre.filter(p => p.estado === 'aceptado');
+  const fiscales = fac.filter(f => f.estado !== 'borrador'), aceptados = pre.filter(p => p.aceptado);
   const posFis = [...cand.facturas.values()].filter(f => f.estado !== 'borrador');
   const motivos = [];
   if (fiscales.length) motivos.push(`${fiscales.length} factura${fiscales.length > 1 ? 's' : ''} emitida${fiscales.length > 1 ? 's' : ''}`);
   if (aceptados.length) motivos.push(`${aceptados.length} presupuesto${aceptados.length > 1 ? 's' : ''} aceptado${aceptados.length > 1 ? 's' : ''}`);
   if (l.es_cliente) motivos.push('figura como cliente');
-  return { presupuestos: pre, facturas: fac, posibles: { presupuestos: [...cand.presupuestos.values()], facturas: [...cand.facturas.values()] }, conservar: motivos, revisar: posFis.length + [...cand.presupuestos.values()].filter(p => p.estado === 'aceptado').length };
+  return { presupuestos: pre, facturas: fac, posibles: { presupuestos: [...cand.presupuestos.values()], facturas: [...cand.facturas.values()] }, conservar: motivos, revisar: posFis.length + [...cand.presupuestos.values()].filter(p => p.aceptado).length };
 }
+// Contacto de prueba: correo en un dominio reservado para ejemplos y pruebas (RFC 2606). Nunca puede ser de una persona real
+const esPrueba = l => /@([a-z0-9-]+\.)*(example\.(com|net|org)|[a-z0-9-]+\.(test|example|invalid))$/i.test(String((l && l.email) || '').trim());
+// Desde cuándo está aceptado un presupuesto (o null si nunca lo ha estado)
+function presAceptado(p) { let f = null; try { f = (JSON.parse(p.datos || '{}') || {}).aceptado_en || null; } catch {} return f || (p.estado === 'aceptado' ? p.actualizado || p.creado || 'sí' : null); }
 const hoyMadrid = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 function eliminable(l, docs) {
   if (l.priv_estado === 'bloqueado' && l.bloqueo_revision && l.bloqueo_revision > hoyMadrid()) return { ok: false, error: `Está bloqueado hasta su revisión (${l.bloqueo_revision.split('-').reverse().join('/')}). Hasta entonces no se puede eliminar.` };
-  if (!docs.conservar.length) return { ok: true, directo: l.priv_estado !== 'bloqueado' };
+  if (!docs.conservar.length) return l.priv_estado === 'bloqueado' ? { ok: true } : esPrueba(l) ? { ok: true, directo: true } : { ok: false, error: 'Primero hay que bloquearlo con una fecha de revisión. Solo los contactos de prueba se pueden eliminar sin bloqueo previo.' };
   if (l.priv_estado === 'bloqueado' && l.bloqueo_revision && l.bloqueo_revision <= hoyMadrid()) return { ok: true, vencido: true };
   return { ok: false, error: `No se puede eliminar: hay documentación que puede ser obligatorio conservar (${docs.conservar.join(', ')}). Bloquea el contacto con una fecha de revisión.` };
 }
@@ -1960,15 +1975,15 @@ async function privRutas(req, env, p, url) {
     const el = eliminable(l, docs); if (!el.ok) return bad(el.error, 409);
     if (d.confirmar !== 'ELIMINAR') return bad('Escribe ELIMINAR para confirmar');
     const e = pideMotivo(); if (e) return e;
-    if (el.directo && !d.sin_bloqueo) return bad('Lo general es bloquear antes de eliminar. Confirma que en este caso no hace falta el bloqueo previo.', 409);
+    if (el.directo && !d.sin_bloqueo) return bad('Confirma que es un contacto de prueba para eliminarlo sin bloqueo previo.', 409);
     if (docs.revisar && !d.revisado) return bad('Hay documentos que pueden ser de esta persona y no están enlazados. Revísalos y confírmalo antes de eliminar.', 409);
-    const preDel = docs.presupuestos.filter(x => el.vencido || x.estado !== 'aceptado').map(x => x.id), facDel = docs.facturas.filter(x => x.estado === 'borrador').map(x => x.id), quedan = docs.facturas.length - facDel.length;
+    const preDel = docs.presupuestos.filter(x => el.vencido || !x.aceptado).map(x => x.id), facDel = docs.facturas.filter(x => x.estado === 'borrador').map(x => x.id), quedan = docs.facturas.length - facDel.length;
     const S = [
       D.prepare('DELETE FROM cap_actividad WHERE lead_id=?').bind(id), D.prepare('DELETE FROM cap_reuniones WHERE lead_id=?').bind(id), D.prepare('DELETE FROM cap_tareas WHERE lead_id=?').bind(id),
       ...preDel.map(x => D.prepare('DELETE FROM presupuestos WHERE id=?').bind(x)), ...facDel.map(x => D.prepare("DELETE FROM facturas WHERE id=? AND estado='borrador'").bind(x)),
       D.prepare('UPDATE cap_priv_solicitudes SET detalle=NULL, resolucion=NULL WHERE lead_id=?').bind(id),
       D.prepare('DELETE FROM leads WHERE id=?').bind(id),
-      D.prepare('INSERT INTO cap_priv_registro (creado,lead_id,accion,detalle) VALUES (?,?,?,?)').bind(now, id, 'eliminacion', clip(`Contacto ${id} eliminado con su historial, reuniones y tareas${preDel.length ? ', y ' + preDel.length + ' presupuesto(s)' : ''}.${quedan ? ' Se conservan ' + quedan + ' factura(s) emitida(s).' : ''}${el.directo ? ' Sin bloqueo previo, confirmado.' : ''} Motivo: ${motivo}`, 500))
+      D.prepare('INSERT INTO cap_priv_registro (creado,lead_id,accion,detalle) VALUES (?,?,?,?)').bind(now, id, 'eliminacion', clip(`Contacto ${id} eliminado con su historial, reuniones y tareas${preDel.length ? ', y ' + preDel.length + ' presupuesto(s)' : ''}.${quedan ? ' Se conservan ' + quedan + ' factura(s) emitida(s).' : ''}${el.directo ? ' Contacto de prueba, sin bloqueo previo.' : ''} Motivo: ${motivo}`, 500))
     ];
     await D.batch(S); // todo o nada
     return ok({ eliminado: id, facturas_conservadas: quedan });

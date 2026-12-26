@@ -353,7 +353,7 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
     $('#qdel').onclick = async () => {
       if (!confirm('¿Eliminar el presupuesto ' + (cur.d.num || '') + ' de ' + (cur.d.cliente || 'este cliente') + '? No se puede deshacer.')) return;
       clearTimeout(saveT);
-      try { if (cur.id) await req('/api/presupuestos/' + cur.id, { method: 'DELETE' }); cur = null; await loadList(); renderList(); } catch (e) { status('No se ha podido eliminar'); }
+      try { if (cur.id) await req('/api/presupuestos/' + cur.id, { method: 'DELETE' }); cur = null; await loadList(); renderList(); } catch (e) { status(e.message || 'No se ha podido eliminar'); }
     };
     $('#qpdf').onclick = exportPDF;
     $('#qfac').onclick = async () => { if (dirty || !cur.id) await save(); if (window.SLVRF) window.SLVRF.fromQuote({ id: cur.id, lead_id: cur.lead_id, d: clone(cur.d) }); };

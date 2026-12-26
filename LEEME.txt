@@ -1,0 +1,16 @@
+PREVISUALIZACION LOCAL DE CAPTACION - SALAVERA
+
+1. Haz doble clic en "Iniciar-previsualizacion.bat".
+   Si Windows muestra "Windows protegio su PC", pulsa "Mas informacion" y "Ejecutar de todas formas".
+2. Se abrira el navegador en http://localhost:8020/descubre/
+3. Deja abierta la ventana negra mientras pruebas. Cierrala para apagarlo.
+
+URL:
+  Landing principal  http://localhost:8020/descubre/
+  Restaurantes       http://localhost:8020/descubre/restaurantes/
+  Videoclips         http://localhost:8020/descubre/videoclips/
+  Panel privado      http://localhost:8020/admin/   contrasena: prueba-123
+
+Los contactos que crees se guardan solo en tu navegador (no salen de tu PC ni llegan al panel real).
+El boton "Borrar datos de prueba" (abajo a la izquierda) lo deja todo a cero.
+No hay Meta Pixel, Google Analytics ni envios de mensajes activos.

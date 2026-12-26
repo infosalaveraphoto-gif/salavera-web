@@ -1,0 +1,97 @@
+/* SALAVERA · Dossier del diagnóstico (solo impresión / PDF) */
+#dgPrint{display:none}
+@media print{
+  @page{size:A4;margin:16mm 14mm 18mm;
+    @top-left{content:"SALAVERA · Diagnóstico creativo";font:600 8pt Archivo,Arial,sans-serif;color:#8a8278;letter-spacing:.08em}
+    @bottom-left{content:"danielsalavera.com · 608 408 012";font:8pt Archivo,Arial,sans-serif;color:#8a8278}
+    @bottom-right{content:counter(page) " / " counter(pages);font:600 8pt Archivo,Arial,sans-serif;color:#AA4A36}}
+  @page portada{margin:0;@top-left{content:none}@bottom-left{content:none}@bottom-right{content:none}}
+  html,body.qz-printing{background:#fff!important;margin:0!important;padding:0!important;min-height:0!important}
+  body.qz-printing>*:not(#dgPrint){display:none!important}
+  body.qz-printing #dgPrint{display:block!important}
+}
+/* Estilos del documento (también fuera de impresión, para medir la paginación) */
+  .dp{font:10.5pt/1.5 Archivo,Arial,sans-serif;color:#1c1a18;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dp *{box-sizing:border-box}
+.dp a{color:inherit}
+.dp-k{display:block;font-weight:800;font-size:8pt;letter-spacing:.2em;text-transform:uppercase;color:#AA4A36;margin-bottom:6pt}
+/* Portada: página completa, a sangre */
+.dp-cover{page:portada;position:relative;width:210mm;height:296mm;background:#141311;color:#efe9df;overflow:hidden;break-after:page}
+.dp-cover-img{position:absolute;inset:0 0 38% 0;background-size:cover;background-position:center}
+.dp-cover-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,19,17,.15) 0%,rgba(20,19,17,.35) 60%,#141311 100%)}
+.dp-noimg{background:radial-gradient(ellipse at 75% 25%,rgba(170,74,54,.45),transparent 55%),#141311}
+.dp-noimg span{position:absolute;z-index:1;left:14mm;right:8mm;top:46mm;font:400 78pt/.92 'Archivo Black',Arial,sans-serif;color:transparent;-webkit-text-stroke:1.2pt rgba(217,162,143,.65);text-transform:uppercase;overflow-wrap:anywhere}
+.dp-noimg::before{content:'';position:absolute;left:14mm;top:40mm;width:26mm;height:2pt;background:#AA4A36;z-index:1}
+.dp-cover-in{position:absolute;inset:0;padding:16mm 16mm 18mm;display:flex;flex-direction:column}
+.dp-logo svg{width:44mm;height:auto;color:#efe9df;fill:currentColor}
+.dp-wordmark{font:400 22pt 'Archivo Black',Arial;letter-spacing:.04em}
+.dp-cover-t{margin-top:auto}
+.dp-cover-t .dp-k{color:#d9a28f}
+.dp-cover h1{font:400 40pt/1 'Archivo Black',Arial,sans-serif;margin:4pt 0 8pt;color:#fff;overflow-wrap:anywhere}
+.dp-cover-t p{font-size:14pt;margin:0;color:#d8cfc2}
+.dp-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;margin:12mm 0 0;padding-top:6mm;border-top:1px solid rgba(239,233,223,.25)}
+.dp-meta dt{font-size:7.5pt;letter-spacing:.16em;text-transform:uppercase;color:#a89f92;margin-bottom:2pt}
+.dp-meta dd{margin:0;font-size:10pt;font-weight:700;color:#efe9df}
+/* Introducción */
+.dp-intro{break-inside:avoid;margin-bottom:6mm;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:7mm;align-items:start}
+.dp-intro .dp-k{grid-column:1/-1;margin-bottom:0}
+.dp-sum{font-size:13pt;line-height:1.45;margin:0;font-weight:500}
+.dp-photos{display:grid;gap:2.5mm}
+.dp-strip{display:grid;grid-template-columns:repeat(2,1fr);gap:2.5mm}
+.dp-strip figure{margin:0}.dp-strip img{width:100%;height:30mm;object-fit:cover;border-radius:2mm;display:block}
+.dp-strip figcaption{font-size:7.5pt;color:#6f675d;margin-top:1.5mm}
+.dp-cap{font-size:7.5pt;color:#8a8278;margin:2mm 0 0}
+/* Secciones del diagnóstico */
+.dp .dg{display:block!important;margin:0}
+.dp .dg-s{border:0!important;border-top:1.5pt solid #1c1a18!important;border-radius:0!important;background:none!important;padding:3.5mm 0 4mm!important;margin:0;break-inside:avoid;overflow-wrap:anywhere}
+.dp .dg-s h3{color:#AA4A36!important;font-size:8pt!important;letter-spacing:.2em!important;margin:0 0 3mm!important}
+.dp .dg-s,.dp .dg-s *{color:#1c1a18}
+.dp .dg-hl .dg-h{font:400 17pt/1.15 'Archivo Black',Arial,sans-serif;color:#1c1a18!important;margin:0 0 2mm}
+.dp .dg-hl p:not(.dg-h){color:#4c463f!important}
+.dp .dg-k-parrafos{columns:2;column-gap:8mm}.dp .dg-k-parrafos h3{column-span:all}.dp .dg-k-parrafos p{break-inside:avoid;margin:0 0 3mm}
+.dp .dg-k-lista ul{columns:2;column-gap:8mm;display:block!important;padding-left:4mm}.dp .dg-k-lista li{break-inside:avoid;margin-bottom:2mm}
+.dp .dg-pil{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:5mm!important;padding:0!important;list-style:none}
+.dp .dg-pt b{font-size:10pt}.dp .dg-pt span{color:#AA4A36!important;font:400 13pt 'Archivo Black',Arial}
+.dp .dg-pil i{background:linear-gradient(90deg,#AA4A36 var(--w),#e7e1d8 var(--w))!important;height:3pt;margin:2mm 0}
+.dp .dg-pil p{font-size:9pt;color:#4c463f!important}
+.dp .dg-ideas{display:grid!important;grid-template-columns:repeat(2,1fr)!important;gap:4mm 8mm!important;padding:0!important;list-style:none}
+.dp .dg-ideas li{break-inside:avoid;padding-top:8mm}.dp .dg-ideas li::before{color:#AA4A36!important;font-size:16pt}
+.dp .dg-ideas p{font-size:9.5pt;color:#4c463f!important}
+.dp .dg-week{display:grid!important;grid-template-columns:repeat(7,1fr)!important;gap:2mm}
+.dp .dg-week div{display:block!important;border:1px solid #d9d2c7!important;border-radius:2mm;padding:2.5mm;font-size:8.5pt;min-height:22mm}
+.dp .dg-week b{display:block;color:#AA4A36!important;font-size:7pt;margin-bottom:1.5mm}
+.dp .dg-week .off{opacity:.55}
+.dp .dg-pal{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:3mm}
+.dp .dg-pal i{display:block;height:26mm;border-radius:2mm;border:1px solid rgba(0,0,0,.08)}
+.dp .dg-pal figcaption{font-size:9pt}.dp .dg-pal small{color:#6f675d!important}
+.dp .dg-tl li{grid-template-columns:38mm 1fr!important;border-top:1px solid #e3ddd3!important;padding:2mm 0}
+.dp .dg-tl span{color:#AA4A36!important}
+.dp .dg-chips{display:flex!important;flex-wrap:wrap;gap:2mm;padding:0!important;list-style:none}
+.dp .dg-chips li{background:#AA4A36!important;color:#fff!important;border:0;border-radius:99px;padding:1.5mm 4mm;font-size:9pt;font-weight:700}
+.dp .dg-note{font-size:8.5pt;color:#6f675d!important}
+.dp .dg-k-ideas,.dp .dg-k-lista,.dp .dg-k-parrafos,.dp .dg-k-timeline{break-inside:auto}
+.dp .dg-s h3{break-after:avoid}
+.dp-serv{list-style:none;padding:0;margin:0 0 9mm;display:flex;flex-wrap:wrap;gap:2.5mm}
+.dp-serv li{border:1px solid #AA4A36;background:rgba(170,74,54,.25);color:#fff;border-radius:99px;padding:2mm 5mm;font-weight:700;font-size:10pt}
+/* Contraportada: siguiente paso, enlaces y contacto */
+.dp-back{page:portada;position:relative;width:210mm;height:296mm;background:#141311;color:#efe9df;overflow:hidden;break-before:page}
+.dp-back-img{position:absolute;inset:auto 0 0 0;height:42%;background-size:cover;background-position:center;opacity:.55}
+.dp-back-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#141311 0%,rgba(20,19,17,.4) 45%,rgba(20,19,17,.85) 100%)}
+.dp-back-in{position:absolute;inset:0;padding:16mm;display:flex;flex-direction:column;gap:10mm}
+.dp-back .dp-k{color:#d9a28f}
+.dp-pasos{margin:0 0 10mm;padding-left:6mm;font-size:12pt;line-height:1.5;color:#efe9df}.dp-pasos li{margin-bottom:2mm}
+.dp-back h2{font:400 26pt/1.05 'Archivo Black',Arial,sans-serif;margin:0 0 4mm;color:#fff}
+.dp-back-main p{margin:0 0 7mm;color:#d8cfc2;font-size:11.5pt;max-width:150mm}
+.dp-btns{display:flex;flex-wrap:wrap;gap:3mm}
+.dp-btn{display:inline-block;border:1px solid rgba(239,233,223,.55);border-radius:99px;padding:3mm 6mm;font-weight:700;font-size:10pt;text-decoration:none;color:#efe9df!important;background:rgba(20,19,17,.5)}
+.dp-btn.solid{background:#AA4A36;border-color:#AA4A36;color:#fff!important}
+.dp-back-foot{margin-top:auto;border-top:1px solid rgba(239,233,223,.25);padding-top:5mm}
+.dp-back-foot p{margin:0 0 1.5mm;font-size:9pt;color:#d8cfc2}
+.dp-aviso{font-size:7.5pt!important;color:#a89f92!important;margin-top:3mm!important}
+
+/* Secciones que pasan a la contraportada para no dejar una página casi vacía */
+.dp-back-extra{margin:0 0 8mm}
+.dp-back-extra .dg-s{border-top:1px solid rgba(239,233,223,.25)!important;padding:3mm 0!important}
+.dp-back-extra .dg-s,.dp-back-extra .dg-s *{color:#efe9df!important}
+.dp-back-extra .dg-s h3{color:#d9a28f!important}
+.dp-back-extra .dg-hl .dg-h{color:#fff!important;font-size:13pt!important}

@@ -353,7 +353,7 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
     $('#qdel').onclick = async () => {
       if (!confirm('¿Eliminar el presupuesto ' + (cur.d.num || '') + ' de ' + (cur.d.cliente || 'este cliente') + '? No se puede deshacer.')) return;
       clearTimeout(saveT);
-      try { if (cur.id) await req('/api/presupuestos/' + cur.id, { method: 'DELETE' }); cur = null; await loadList(); renderList(); } catch (e) { status('No se ha podido eliminar'); }
+      try { if (cur.id) await req('/api/presupuestos/' + cur.id, { method: 'DELETE' }); cur = null; await loadList(); renderList(); } catch (e) { status(e.message || 'No se ha podido eliminar'); }
     };
     $('#qpdf').onclick = exportPDF;
     $('#qfac').onclick = async () => { if (dirty || !cur.id) await save(); if (window.SLVRF) window.SLVRF.fromQuote({ id: cur.id, lead_id: cur.lead_id, d: clone(cur.d) }); };
@@ -434,12 +434,13 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
 
   // ---------- Navegación Contactos / Presupuestos ----------
   function show(which) {
-    const V = { contactos: '#vContactos', pres: '#vPres', fact: '#vFact' };
+    const V = { contactos: '#vContactos', pres: '#vPres', fact: '#vFact', capt: '#vCapt' };
     Object.entries(V).forEach(([k, s]) => { const el = $(s); if (el) el.hidden = k !== which; });
     document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === which));
-    try { history.replaceState(null, '', which === 'pres' ? '#presupuestos' : which === 'fact' ? '#facturas' : '#'); } catch (e) { }
+    try { history.replaceState(null, '', which === 'pres' ? '#presupuestos' : which === 'fact' ? '#facturas' : which === 'capt' ? (location.hash.startsWith('#captacion') ? location.hash : '#captacion') : '#'); } catch (e) { }
     if (which === 'pres' && !cur) loadList();
     if (which === 'fact' && window.SLVRF) window.SLVRF.enter();
+    if (which === 'capt' && window.SLVRC) window.SLVRC.enter();
     window.scrollTo(0, 0);
   }
   window.addEventListener('resize', () => { if (cur) schedulePreview(); });
@@ -448,7 +449,7 @@ ${(d.pasos || []).map((x, i) => `<div class="two">${F('pasos.' + i + '.t', 'Paso
   window.SLVRQ = {
     init() {
       document.querySelectorAll('#nav button').forEach(b => b.onclick = () => show(b.dataset.v));
-      show(location.hash === '#presupuestos' ? 'pres' : location.hash === '#facturas' ? 'fact' : 'contactos');
+      show(location.hash === '#presupuestos' ? 'pres' : location.hash === '#facturas' ? 'fact' : location.hash.startsWith('#captacion') ? 'capt' : 'contactos');
     },
     fromLead, show
   };

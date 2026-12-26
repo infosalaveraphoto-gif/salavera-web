@@ -444,7 +444,8 @@
     $$('[data-tdel]', B).forEach(b => b.onclick = async e => { if (!confirmInline(e.target, '¿Eliminar la tarea?')) return; try { await req('/api/captacion/admin/tareas/' + b.dataset.tdel, { method: 'DELETE' }); R.seguimiento(); } catch (x) { toast(x.message); } });
     $('#tNew').onclick = () => newTask(null, $('#tIn'), () => R.seguimiento());
   };
-  window.addEventListener('slvr:leads', () => { if (C.go && window.SLVRC && SLVRC.sub === 'seguimiento') {} });
+  // Tras gestionar un contacto se repinta la sección abierta
+  window.addEventListener('slvr:leads', () => { if (C.go && window.SLVRC && ['leads', 'pipeline', 'reuniones'].includes(SLVRC.sub) && !document.getElementById('vCapt').hidden && C.R && C.R[SLVRC.sub]) C.R[SLVRC.sub](); });
 
   function newTask(l, inl, done) {
     const tm = new Date(Date.now() + 864e5); const def = tm.toLocaleDateString('en-CA') + 'T10:00';

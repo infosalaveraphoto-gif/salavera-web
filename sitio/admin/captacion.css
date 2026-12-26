@@ -117,3 +117,14 @@
 @media(max-width:640px){.top .in{flex-wrap:wrap;row-gap:10px}.top .in .nav{order:3;width:100%;margin-left:0;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}.top .in .nav::-webkit-scrollbar{display:none}.top .in .nav button{flex:0 0 auto}}
 .cp-fh>div{min-width:0}.cp-fh .kicker{overflow-wrap:anywhere}
 @media(max-width:600px){.cp-fh{padding-right:44px}.cp-ring{width:72px;height:72px}.cp-ring b{font-size:24px}.cp-ring small{font-size:9px}}
+
+/* Importes de la oportunidad y modalidad */
+.cp-money{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.cp-money>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.cp-money dt{font-size:12.5px;color:var(--soft);font-weight:700}
+.cp-money dd{margin:4px 0;font-size:17px;font-weight:700}
+.cp-money dd input{width:min(120px,75%);font:inherit;padding:4px 8px}
+.cp-money small{color:var(--soft);font-size:12px;display:block}
+.cp-money .link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
+.cp-rel{margin-top:6px}
+@media(max-width:640px){.cp-money{grid-template-columns:1fr}}

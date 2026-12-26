@@ -41,7 +41,7 @@
     if (img && safeUrl(c.imagen)) img.src = c.imagen;
     if (v && c.video === '') { v.remove(); }
     else if (v && safeUrl(c.video)) { v.dataset.src = c.video; if (v.src) { v.src = c.video; v.play().catch(() => {}); } }
-    if (Array.isArray(c.faq) && c.faq.length) { const f = document.querySelector('.dsc-faq'); if (f) f.innerHTML = c.faq.filter(x => x && x.q && x.a).map(x => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join(''); }
+    if (Array.isArray(c.faq) && c.faq.length) { const f = document.querySelector('.dsc-faq'); if (f) f.innerHTML = c.faq.filter(x => x && x.q && x.a).map(x => `<details><summary>${esc(x.q)}</summary>${x.a.trim() === '{colaboraciones}' ? '<div data-colab>' + String(window.SLVR_COLAB || '').split(/\n\s*\n/).map(t => '<p>' + esc(t.trim()) + '</p>').join('') + '</div>' : '<p>' + esc(x.a) + '</p>'}</details>`).join(''); }
     document.dispatchEvent(new CustomEvent('slvr:landing', { detail: c }));
   }
 })();

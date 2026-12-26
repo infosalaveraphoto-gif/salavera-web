@@ -54,11 +54,11 @@
         <div class="dp-back-in">
           <div class="dp-logo">${logo()}</div>
           <div class="dp-back-main"><div class="dp-back-extra"></div>
-            ${(d.servicios || []).length ? `<span class="dp-k">Servicios recomendados</span><ul class="dp-serv">${d.servicios.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+            ${(d.servicios || []).length ? `<span class="dp-k">${esc(d.t_servicios || 'Servicios recomendados')}</span><ul class="dp-serv">${d.servicios.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
             <span class="dp-k">Próximos pasos</span>
             <ol class="dp-pasos">${(d.pasos || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol>
-            <h2>Convirtamos este diagnóstico en un plan.</h2>
-            <p>Una llamada de 20 minutos para revisar tu proyecto, resolver dudas y proponerte el siguiente paso, sin compromiso.</p>
+            <h2>${d.modalidad === 'colaboracion' ? 'Hablemos de tu propuesta.' : 'Convirtamos este diagnóstico en un plan.'}</h2>
+            <p>${d.modalidad === 'colaboracion' ? 'Cuéntanos la idea con más detalle y te diremos con claridad si podemos sumarnos.' : 'Hablamos 20 minutos para revisar tu proyecto, resolver dudas y acordar el siguiente paso, sin compromiso.'}</p>
             <div class="dp-btns"><a class="dp-btn solid" href="${esc(waUrl)}">Escribir por WhatsApp · 608 408 012</a><a class="dp-btn" href="${esc(meetUrl)}">Reservar una reunión</a><a class="dp-btn" href="https://danielsalavera.com/trabajo/">Ver el portfolio</a></div>
           </div>
           <div class="dp-back-foot"><p>Daniel Salavera · Director de fotografía · Madrid</p><p>danielsalavera.com · hello@danielsalavera.com · 608 408 012</p><p class="dp-aviso">${esc(d.aviso || '')}</p></div>

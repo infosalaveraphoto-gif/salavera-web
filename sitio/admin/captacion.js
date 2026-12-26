@@ -29,6 +29,12 @@
     ['restaurantes', '/descubre/restaurantes/', 'restaurantes', 'Restaurantes'], ['videoclips', '/descubre/videoclips/', 'videoclips', 'Videoclips'],
     ['marca-personal', '/descubre/marca-personal/', 'general', 'Marca personal'], ['creadores', '/descubre/creadores/', 'creadores', 'Creadores'], ['redes-sociales', '/descubre/redes-sociales/', 'general', 'Gestión de redes'],
     ['eventos', '/descubre/eventos/', 'general', 'Eventos'], ['bodas', '/descubre/bodas/', 'general', 'Bodas'], ['proyecto', '/descubre/proyecto/', 'general', 'Proyecto (genérica)']];
+  const REL = { contratacion: 'Contratación profesional', colaboracion: 'Colaboración creativa', mixta: 'Colaboración mixta' };
+  const esColab = l => l.relacion === 'colaboracion';
+  // En colaboraciones las etapas son las mismas, con otro nombre: no hay presupuesto ni cliente
+  const ET_COL = { nuevo: 'Propuesta nueva', pendiente: 'Pendiente de valorar', contactado: 'Respondida', presupuesto_enviado: 'Condiciones enviadas', negociacion: 'Ajustando condiciones', ganado: 'Colaboración aceptada', perdido: 'No aceptada' };
+  const etTxt = l => (esColab(l) && ET_COL[etapa(l)]) || ET[etapa(l)];
+  const telOk = t => { const n = String(t || '').replace(/\D/g, '').length; return n >= 9 && n <= 15; };
   const MOTIVOS = ['Precio', 'Eligió otra opción', 'No respondió', 'Proyecto cancelado o aplazado', 'No encaja con nuestros servicios', 'Fechas no disponibles', 'Otro'];
   const SITE = location.origin.includes('localhost') ? location.origin : 'https://danielsalavera.com';
   const SUBS = [
@@ -37,7 +43,7 @@
     ['campanas', 'Campañas'], ['creatividades', 'Creatividades'], ['automatizaciones', 'Automatizaciones'],
     ['analitica', 'Analítica'], ['config', 'Configuración']];
 
-  let L = [], REU = [], built = false, sub = 'resumen', range = '30', custom = { d: '', h: '' }, filt = { sector: '', landing: '', fuente: '' }, origen = 'todos', q = '';
+  let L = [], REU = [], built = false, sub = 'resumen', range = '30', custom = { d: '', h: '' }, filt = { sector: '', landing: '', fuente: '' }, origen = 'todos', q = '', modal = '', tablero = 'comercial';
 
   function shell() {
     view().innerHTML = `<div class="cp"><aside class="cp-side"><span class="kicker">Captación</span><nav aria-label="Captación">${SUBS.map(([k, l]) => `<button data-s="${k}" aria-pressed="false">${l}<span class="cp-badge" data-badge="${k}"></span></button>`).join('')}</nav></aside><section class="cp-main" id="cpMain" aria-live="polite"></section></div><div class="cp-drawer" id="cpDrawer" hidden><div class="cp-dback" data-close></div><aside class="cp-dpanel" role="dialog" aria-modal="true" aria-label="Ficha del lead"><button class="cp-x" data-close aria-label="Cerrar">×</button><div id="cpFicha"></div></aside></div>`;
@@ -90,20 +96,21 @@
     let leads = st.leads || [];
     if (filt.sector) leads = leads.filter(l => l.sector === filt.sector);
     const vis = ev.PageView || 0, ini = ev.QuizStart || 0, comp = ev.Lead || 0;
-    const cual = leads.filter(l => (l.puntuacion || 0) >= 60).length;
+    const cols = leads.filter(esColab), com = leads.filter(l => !esColab(l));
+    const cual = com.filter(l => (l.puntuacion || 0) >= 60).length;
     const ids = new Set(leads.map(l => l.id));
     const pres = (st.presupuestos || []).filter(p => ids.has(p.lead_id) && ['enviado', 'aceptado', 'rechazado'].includes(p.estado));
-    const ganados = leads.filter(l => l.etapa === 'ganado' || l.es_cliente).length;
-    const perdidos = leads.filter(l => l.etapa === 'perdido').length;
+    const ganados = com.filter(l => l.etapa === 'ganado' || l.es_cliente).length;
+    const perdidos = com.filter(l => l.etapa === 'perdido').length;
     const fact = (st.facturas || []).filter(f => ids.has(f.lead_id) && ['emitida', 'pagada'].includes(f.estado)).reduce((a, f) => a + (+f.total || 0), 0);
-    const pot = leads.filter(l => !['ganado', 'perdido'].includes(l.etapa)).reduce((a, l) => a + (+l.valor_estimado || 0), 0);
+    const pot = com.filter(l => !['ganado', 'perdido'].includes(l.etapa)).reduce((a, l) => a + (+l.valor_estimado || 0), 0);
     const reus = (st.reuniones || []).filter(r => ids.has(r.lead_id)).length;
     const K = [
       ['Visitantes', vis, 'Sesiones únicas en las landings'], ['Formularios iniciados', ini, pct(ini, vis) + ' de los visitantes'], ['Formularios completados', comp, pct(comp, ini) + ' de los iniciados'],
       ['Tasa de abandono', ini ? pct(ini - comp, ini) : '—', 'Iniciados que no terminan'], ['Conversión', pct(comp, vis), 'Visitantes que dejan sus datos'], ['Leads recibidos', leads.length, 'En el periodo'],
-      ['Leads cualificados', cual, '60 puntos o más'], ['Reuniones', reus, 'Solicitadas o agendadas'], ['Presupuestos enviados', pres.length, 'Desde el módulo de presupuestos'],
-      ['Clientes ganados', ganados, pct(ganados, leads.length) + ' de los leads'], ['Clientes perdidos', perdidos, ''], ['Facturación atribuida', eur(fact), 'Facturas emitidas o pagadas'],
-      ['Valor potencial', eur(pot), 'Según el presupuesto indicado'], ['Inversión publicitaria', '—', 'Se registrará en Campañas'], ['Coste por lead', '—', 'Necesita la inversión'],
+      ['Leads cualificados', cual, '60 puntos o más, sin colaboraciones'], ['Colaboraciones', cols.length, 'Propuestas sin remuneración'], ['Reuniones', reus, 'Solicitadas o agendadas'], ['Presupuestos enviados', pres.length, 'Desde el módulo de presupuestos'],
+      ['Clientes ganados', ganados, pct(ganados, com.length) + ' de los leads comerciales'], ['Clientes perdidos', perdidos, ''], ['Facturación atribuida', eur(fact), 'Facturas emitidas o pagadas'],
+      ['Valor potencial', eur(pot), 'Suma de valores estimados abiertos, sin colaboraciones'], ['Inversión publicitaria', '—', 'Se registrará en Campañas'], ['Coste por lead', '—', 'Necesita la inversión'],
       ['Coste por lead cualificado', '—', 'Necesita la inversión'], ['Coste de adquisición', '—', 'Necesita la inversión'], ['ROAS / ROI', '—', 'Necesita la inversión']];
     const sectores = [...new Set((st.leads || []).map(l => l.sector).filter(Boolean))];
     // Leads por día
@@ -132,27 +139,31 @@
       if (origen === 'cuestionario') list = list.filter(l => String(l.origen || '').startsWith('descubre'));
       if (origen === 'contacto') list = list.filter(l => !String(l.origen || '').startsWith('descubre'));
       if (filt.sector) list = list.filter(l => l.sector === filt.sector);
+      if (modal) list = list.filter(l => (l.relacion || 'contratacion') === modal);
       const qq = q.trim().toLowerCase();
       if (qq) list = list.filter(l => [l.nombre, l.empresa, l.email, l.telefono, l.instagram, l.tipo, l.notas].join(' ').toLowerCase().includes(qq));
-      $('#cpList').innerHTML = list.length ? `<table class="cp-table cp-click"><thead><tr><th>Lead</th><th>Sector</th><th>Etapa</th><th>Puntuación</th><th>Presupuesto</th><th>Entrada</th></tr></thead><tbody>${list.map(l => {
-        const pr = PRIO[l.prioridad]; return `<tr data-id="${l.id}" tabindex="0"><td><b>${esc(l.empresa || l.nombre)}</b><small>${esc(l.empresa ? l.nombre : (l.email || l.telefono || ''))}</small></td><td>${esc(SECT[l.sector] || l.tipo || '—')}</td><td><span class="cp-et et-${etapa(l)}">${esc(ET[etapa(l)])}</span></td><td>${l.puntuacion != null ? `<span class="cp-score ${pr ? pr[1] : ''}" title="${pr ? pr[0] : ''}">${l.puntuacion}</span>` : '<span class="cp-muted">—</span>'}</td><td>${esc(l.presupuesto || '—')}</td><td>${fmtD(l.creado)}${l.proximo_seguimiento ? `<small>Seguimiento: ${fmtD(l.proximo_seguimiento)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
+      $('#cpList').innerHTML = list.length ? `<table class="cp-table cp-click"><thead><tr><th>Lead</th><th>Sector</th><th>Etapa</th><th>Puntuación</th><th>Declarado</th><th>Valor estimado</th><th>Presupuesto enviado</th><th>Entrada</th></tr></thead><tbody>${list.map(l => {
+        const pr = PRIO[l.prioridad]; return `<tr data-id="${l.id}" tabindex="0"><td><b>${esc(l.empresa || l.nombre)}</b><small>${esc(l.empresa ? l.nombre : (l.email || l.telefono || ''))}</small>${l.relacion && l.relacion !== 'contratacion' ? `<span class="cp-chip cp-rel">${REL[l.relacion]}</span>` : ''}</td><td>${esc(SECT[l.sector] || l.tipo || '—')}</td><td><span class="cp-et et-${etapa(l)}">${esc(etTxt(l))}</span></td><td>${l.puntuacion != null ? `<span class="cp-score ${pr ? pr[1] : ''}" title="${pr ? pr[0] : ''}">${l.puntuacion}</span>` : '<span class="cp-muted">—</span>'}</td><td>${esc(esColab(l) ? 'No aplica' : l.presupuesto || '—')}</td><td>${esColab(l) || l.valor_estimado == null ? '—' : eur(l.valor_estimado) + (l.valor_manual ? '<small>editado</small>' : '')}</td><td>${l.enviado_total != null ? eur(l.enviado_total) : '—'}</td><td>${fmtD(l.creado)}${l.proximo_seguimiento ? `<small>Seguimiento: ${fmtD(l.proximo_seguimiento)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
         : empty(L.length ? 'No hay leads con este filtro' : 'Todavía no hay leads', L.length ? '' : 'Cuando alguien complete el cuestionario de /descubre aparecerá aquí automáticamente.');
       $$('#cpList tr[data-id]').forEach(tr => { tr.onclick = () => open(+tr.dataset.id); tr.onkeydown = e => { if (e.key === 'Enter') open(+tr.dataset.id); }; });
     };
     const sectores = [...new Set(L.map(l => l.sector).filter(Boolean))];
-    main().innerHTML = head('Captación', 'Leads', '<button class="btn sm" id="cpCsv">Exportar CSV</button>') + `<div class="cp-filters"><input type="search" id="cpQ" placeholder="Buscar por nombre, empresa, email, teléfono…" value="${esc(q)}" aria-label="Buscar leads"><label>Origen<select id="cpO"><option value="todos">Todos</option><option value="cuestionario"${origen === 'cuestionario' ? ' selected' : ''}>Cuestionario /descubre</option><option value="contacto"${origen === 'contacto' ? ' selected' : ''}>Formulario de contacto</option></select></label><label>Sector<select id="cpS"><option value="">Todos</option>${sectores.map(s => `<option value="${esc(s)}"${filt.sector === s ? ' selected' : ''}>${esc(SECT[s] || s)}</option>`).join('')}</select></label></div><div id="cpList"></div>`;
+    main().innerHTML = head('Captación', 'Leads', '<button class="btn sm" id="cpCsv">Exportar CSV</button>') + `<div class="cp-filters"><input type="search" id="cpQ" placeholder="Buscar por nombre, empresa, email, teléfono…" value="${esc(q)}" aria-label="Buscar leads"><label>Origen<select id="cpO"><option value="todos">Todos</option><option value="cuestionario"${origen === 'cuestionario' ? ' selected' : ''}>Cuestionario /descubre</option><option value="contacto"${origen === 'contacto' ? ' selected' : ''}>Formulario de contacto</option></select></label><label>Sector<select id="cpS"><option value="">Todos</option>${sectores.map(s => `<option value="${esc(s)}"${filt.sector === s ? ' selected' : ''}>${esc(SECT[s] || s)}</option>`).join('')}</select></label><label>Modalidad<select id="cpM"><option value="">Todas</option>${Object.entries(REL).map(([k, t]) => `<option value="${k}"${modal === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div id="cpList"></div>`;
     $('#cpQ').oninput = e => { q = e.target.value; draw(); };
     $('#cpO').onchange = e => { origen = e.target.value; draw(); };
     $('#cpS').onchange = e => { filt.sector = e.target.value; draw(); };
-    $('#cpCsv').onclick = () => { const cols = ['creado', 'nombre', 'empresa', 'email', 'telefono', 'instagram', 'sector', 'landing', 'etapa', 'puntuacion', 'prioridad', 'presupuesto', 'proximo_seguimiento']; const qv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; const csv = [cols.join(';'), ...L.map(x => cols.map(c => qv(c === 'etapa' ? ET[etapa(x)] : x[c])).join(';'))].join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'leads-salavera.csv'; a.click(); };
+    $('#cpM').onchange = e => { modal = e.target.value; draw(); };
+    $('#cpCsv').onclick = () => { const cols = ['creado', 'nombre', 'empresa', 'email', 'telefono', 'instagram', 'sector', 'landing', 'etapa', 'puntuacion', 'prioridad', 'relacion', 'presupuesto', 'valor_estimado', 'enviado_total', 'proximo_seguimiento']; const qv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; const CAB = { relacion: 'modalidad', presupuesto: 'presupuesto_declarado', enviado_total: 'presupuesto_enviado' }; const csv = [cols.map(c => CAB[c] || c).join(';'), ...L.map(x => cols.map(c => qv(c === 'etapa' ? etTxt(x) : c === 'relacion' ? REL[x.relacion] || '' : x[c])).join(';'))].join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'leads-salavera.csv'; a.click(); };
     draw();
   };
 
   R.pipeline = async () => {
     main().innerHTML = head('Captación', 'Pipeline comercial') + '<p class="cp-load">Cargando…</p>';
     try { await loadLeads(); } catch (e) { main().innerHTML = head('Captación', 'Pipeline comercial') + empty('No se han podido cargar los leads', esc(e.message)); return; }
-    const total = (et) => L.filter(l => etapa(l) === et).reduce((a, l) => a + (+l.valor_estimado || 0), 0);
-    main().innerHTML = head('Captación', 'Pipeline comercial', '<p class="cp-muted" style="margin:0">Arrastra las tarjetas entre columnas. En el móvil, usa «Mover a».</p>') + `<div class="cp-kanban">${ETAPAS.map(([k, t]) => { const items = L.filter(l => etapa(l) === k); return `<section class="cp-col" data-et="${k}"><header><span class="cp-et et-${k}">${t}</span><b>${items.length}</b>${total(k) ? `<small>${eur(total(k))}</small>` : ''}</header><div class="cp-drop" data-et="${k}">${items.map(l => `<article class="cp-kcard" draggable="true" data-id="${l.id}" tabindex="0"><b>${esc(l.empresa || l.nombre)}</b><small>${esc(SECT[l.sector] || l.tipo || '')}${l.presupuesto ? ' · ' + esc(l.presupuesto) : ''}</small><div class="cp-krow">${l.puntuacion != null ? `<span class="cp-score ${(PRIO[l.prioridad] || [])[1] || ''}">${l.puntuacion}</span>` : ''}<select aria-label="Mover a" data-mv="${l.id}">${ETAPAS.map(([kk, tt]) => `<option value="${kk}"${kk === k ? ' selected' : ''}>${tt}</option>`).join('')}</select></div></article>`).join('')}</div></section>`; }).join('')}</div>`;
+    const COL = tablero === 'colaboraciones', LT = L.filter(l => esColab(l) === COL), nCol = L.filter(esColab).length;
+    const total = (et) => COL ? 0 : LT.filter(l => etapa(l) === et).reduce((a, l) => a + (+l.valor_estimado || 0), 0);
+    main().innerHTML = head('Captación', 'Pipeline comercial', '<p class="cp-muted" style="margin:0">Arrastra las tarjetas entre columnas. En el móvil, usa «Mover a».</p>') + `<nav class="cp-tabs cp-subtabs"><button data-tb="comercial" aria-selected="${!COL}">Oportunidades comerciales · ${L.length - nCol}</button><button data-tb="colaboraciones" aria-selected="${COL}">Colaboraciones creativas · ${nCol}</button></nav>${COL ? '<p class="cp-muted">Propuestas sin remuneración: se valoran aparte y no suman facturación potencial.</p>' : ''}<div class="cp-kanban">${ETAPAS.map(([k, t0]) => { const t = (COL && ET_COL[k]) || t0; const items = LT.filter(l => etapa(l) === k); return `<section class="cp-col" data-et="${k}"><header><span class="cp-et et-${k}">${t}</span><b>${items.length}</b>${total(k) ? `<small>${eur(total(k))}</small>` : ''}</header><div class="cp-drop" data-et="${k}">${items.map(l => `<article class="cp-kcard" draggable="true" data-id="${l.id}" tabindex="0"><b>${esc(l.empresa || l.nombre)}</b><small>${esc(SECT[l.sector] || l.tipo || '')}${COL ? '' : l.valor_estimado != null ? ' · ' + eur(l.valor_estimado) : l.presupuesto ? ' · ' + esc(l.presupuesto) : ''}${l.relacion === 'mixta' ? ' · mixta' : ''}</small><div class="cp-krow">${l.puntuacion != null ? `<span class="cp-score ${(PRIO[l.prioridad] || [])[1] || ''}">${l.puntuacion}</span>` : ''}<select aria-label="Mover a" data-mv="${l.id}">${ETAPAS.map(([kk, tt]) => `<option value="${kk}"${kk === k ? ' selected' : ''}>${(COL && ET_COL[kk]) || tt}</option>`).join('')}</select></div></article>`).join('')}</div></section>`; }).join('')}</div>`;
+    $$('[data-tb]').forEach(b => b.onclick = () => { tablero = b.dataset.tb; R.pipeline(); });
     let dragId = null;
     $$('.cp-kcard').forEach(c => {
       c.addEventListener('dragstart', e => { dragId = +c.dataset.id; e.dataTransfer.setData('text/plain', c.dataset.id); c.classList.add('drag'); });
@@ -253,13 +264,17 @@
     const pasos = Object.fromEntries((st.pasos || []).map(x => [x.paso, x.n]));
     const forms = window.SLVR_FORMS || {};
     const fl = filt.landing ? (LANDINGS.find(x => x[0] === filt.landing) || [])[2] : null;
-    const blocks = Object.values(forms).filter(f => !fl || f.id === fl).map(f => {
-      const ini = ev.QuizStart || 0;
-      const rows = f.steps.map(s => [s.q, pasos[s.id] || 0]);
+    // Con enrutamiento, quien elige restaurante, artista o creador en el cuestionario general continúa en el especializado (pasos «cuestionario:pregunta»)
+    const RUT = Object.values(window.SLVR_RUTAS || {});
+    const blocks = Object.values(forms).filter(f => !fl || f.id === fl || (fl === 'general' && RUT.includes(f.id))).map(f => {
+      const ruta = fl === 'general' && f.id !== 'general';
+      const rut = f.steps.map(s => pasos[f.id + ':' + s.id] || 0);
+      const rows = f.steps.map((s, i) => [s.q, (ruta ? 0 : pasos[s.id] || 0) + rut[i]]);
+      const ini = ruta ? Math.max(0, ...rut) : ev.QuizStart || 0;
       if (!rows.some(r => r[1])) return '';
       const mx = Math.max(1, ini, ...rows.map(r => r[1]));
       let prev = ini;
-      return `<section class="cp-card"><h3>${esc(f.nombre)}: dónde se abandona</h3><div class="cp-funnel">${rows.map(([t, n]) => { const drop = prev ? Math.max(0, prev - n) : 0; const out = `<div><span>${esc(t)}</span><i style="width:${Math.max(2, (n / mx) * 100)}%"></i><b>${n}</b>${drop && prev ? `<em>−${drop} (${pct(drop, prev)})</em>` : ''}</div>`; prev = n; return out; }).join('')}<div><span>Datos de contacto enviados</span><i style="width:${Math.max(2, ((ev.Lead || 0) / mx) * 100)}%"></i><b>${ev.Lead || 0}</b></div></div></section>`;
+      return `<section class="cp-card"><h3>${esc(f.nombre)}: dónde se abandona${ruta ? ' (continuación desde el general)' : ''}</h3><div class="cp-funnel">${rows.map(([t, n]) => { const drop = prev ? Math.max(0, prev - n) : 0; const out = `<div><span>${esc(t)}</span><i style="width:${Math.max(2, (n / mx) * 100)}%"></i><b>${n}</b>${drop && prev ? `<em>−${drop} (${pct(drop, prev)})</em>` : ''}</div>`; prev = n; return out; }).join('')}<div><span>Datos de contacto enviados</span><i style="width:${Math.max(2, ((ev.Lead || 0) / mx) * 100)}%"></i><b>${ev.Lead || 0}</b></div></div></section>`;
     }).join('');
     main().innerHTML = head('Captación', 'Analítica') + rangeBar() + `<div class="cp-filters"><label>Landing<select id="cpFl"><option value="">Todas</option>${LANDINGS.map(([k, , , t]) => `<option value="${k}"${filt.landing === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
       <div class="cp-kpis small">${[['PageView', 'Visitas'], ['ViewContent', 'Ven el portfolio'], ['QuizStart', 'Inician'], ['QuizComplete', 'Terminan preguntas'], ['Lead', 'Leads'], ['QualifiedLead', 'Cualificados'], ['Schedule', 'Piden reunión']].map(([k, t]) => `<div><span>${t}</span><b>${ev[k] || 0}</b><small>${k}</small></div>`).join('')}</div>
@@ -273,16 +288,20 @@
     let c; try { c = await req('/api/captacion/admin/config'); } catch (e) { main().innerHTML = head('Captación', 'Configuración') + empty('No se ha podido cargar', esc(e.message)); return; }
     const SEC = { general: 'General y otros', restaurante: 'Restaurantes', artista: 'Videoclips', empresa: 'Empresas y agencias', 'marca-personal': 'Marca personal', creador: 'Creadores', evento: 'Eventos', boda: 'Bodas' };
     const AYUDA = { valor: 'Importe estimado del encargo (si es recurrente, cuenta cuatro meses).', rentabilidad: 'Presupuesto frente a todo lo que pide: mucho alcance con poco presupuesto puntúa menos.', recurrencia: 'Servicio mensual, varias veces al mes o encargo único.', urgencia: 'Cuándo quiere empezar.', capacidad: 'Presupuesto declarado, trayectoria, audiencia o número de locales.', encaje: 'Si lo que pide forma parte de nuestros servicios.' };
-    let cur = 'general'; const W = JSON.parse(JSON.stringify(c.pesos));
+    let colab = c.colab_texto; let cur = 'general'; const W = JSON.parse(JSON.stringify(c.pesos));
     const draw = () => {
       main().innerHTML = head('Captación', 'Configuración') + `<section class="cp-card"><h3>Puntuación de leads por sector (0-100)</h3><p class="cp-muted">Cada sector tiene sus propios pesos, que deben sumar 100. Clasificación: 80 o más, prioridad máxima; de 60 a 79, alta; de 40 a 59, seguimiento; menos de 40, baja. Cada ficha explica de dónde sale su puntuación. Los contactos nunca se eliminan por tener una puntuación baja.</p>
         <nav class="cp-tabs cp-subtabs">${Object.entries(SEC).map(([k, t]) => `<button data-ps="${k}" aria-selected="${k === cur}">${t}</button>`).join('')}</nav>
         <div class="cp-fgrid" id="cpW">${Object.entries(c.criterios).map(([k, t]) => `<label>${esc(t)} <small class="cp-muted">${esc(AYUDA[k] || '')}</small><input type="number" min="0" max="100" name="${k}" value="${W[cur][k]}"></label>`).join('')}</div>
         <p id="cpSum" class="cp-muted"></p><div class="cp-acts"><button class="btn solid sm" id="cpWs">Guardar todos los sectores</button><button class="btn sm" id="cpWd">Restaurar este sector</button><button class="btn sm" id="cpWr">Recalcular los leads existentes</button></div></section>
+        <section class="cp-card"><h3>Política de colaboraciones</h3><p class="cp-muted">Texto público para artistas y creadores: aparece en sus landings, en el cuestionario y en su diagnóstico. Separa los párrafos con una línea en blanco. En las colaboraciones sin remuneración, el diagnóstico omite el párrafo económico salvo que haya una campaña de marca o una necesidad recurrente.</p><label class="cp-notes">Texto público<textarea id="cpCol" rows="11">${esc(colab)}</textarea></label><div class="cp-acts"><button class="btn solid sm" id="cpColS">Guardar texto</button><button class="btn sm" id="cpColR">Restaurar el original</button></div></section>
         <section class="cp-card"><h3>Integraciones</h3><table class="cp-table"><tbody>${[['WhatsApp Business API', 'Desactivada · requiere credenciales'], ['Gmail / envío de email', 'Desactivada · requiere credenciales'], ['Google Calendar', 'Desactivada · requiere credenciales'], ['Calendly', 'Desactivada · requiere credenciales'], ['n8n', 'Desactivada · requiere URL de webhook'], ['Make', 'Desactivada · requiere URL de webhook'], ['Meta Pixel / Conversions API', 'Desactivada · requiere ID y token'], ['Google Analytics 4 / GTM', 'Desactivada · requiere ID']].map(([a, b]) => `<tr><td>${a}</td><td><span class="cp-chip">${b}</span></td></tr>`).join('')}</tbody></table></section>`;
       const sum = () => { const t = $$('#cpW input').reduce((a, i) => a + (+i.value || 0), 0); $('#cpSum').textContent = SEC[cur] + ': suman ' + t + (t === 100 ? ' ✓' : ' (deben sumar 100)'); return t; };
       $$('#cpW input').forEach(i => i.oninput = () => { W[cur][i.name] = +i.value || 0; sum(); }); sum();
       $$('[data-ps]').forEach(b => b.onclick = () => { cur = b.dataset.ps; draw(); });
+      $('#cpCol').oninput = e => { colab = e.target.value; };
+      $('#cpColR').onclick = () => { colab = c.colab_defecto; $('#cpCol').value = colab; toast('Texto original recuperado: pulsa Guardar para publicarlo'); };
+      $('#cpColS').onclick = async () => { try { await req('/api/captacion/admin/config', { method: 'PUT', body: JSON.stringify({ colab_texto: colab }) }); toast('Política guardada y publicada'); } catch (e) { toast(e.message); } };
       $('#cpWd').onclick = () => { W[cur] = { ...c.defecto[cur] }; draw(); };
       $('#cpWs').onclick = async () => { const mal = Object.entries(W).find(([, w]) => Object.values(w).reduce((a, b) => a + (+b || 0), 0) !== 100); if (mal) { toast('Los pesos de ' + SEC[mal[0]] + ' deben sumar 100'); cur = mal[0]; draw(); return; } try { await req('/api/captacion/admin/config', { method: 'PUT', body: JSON.stringify({ pesos: W }) }); toast('Pesos guardados. Se aplican a los leads nuevos.'); } catch (e) { toast(e.message); } };
       $('#cpWr').onclick = async () => { try { const j = await req('/api/captacion/admin/recalcular', { method: 'POST' }); toast(j.n + ' leads recalculados'); } catch (e) { toast(e.message); } };
@@ -299,28 +318,35 @@
     ficha(tab); $('.cp-x').focus();
   }
   function close() { $('#cpDrawer').hidden = true; document.body.style.overflow = ''; if (['leads', 'pipeline', 'diagnosticos'].includes(sub)) go(sub); }
-  function waLink(l, txt) { const t = (l.telefono || '').replace(/[^0-9+]/g, ''); if (!t) return ''; const n = t.startsWith('+') ? t.slice(1) : t.length === 9 ? '34' + t : t; return 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt); }
+  function waLink(l, txt) { if (!telOk(l.telefono)) return ''; const t = l.telefono.replace(/[^0-9+]/g, ''); const n = t.startsWith('+') ? t.slice(1) : t.length === 9 ? '34' + t : t; return 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt); }
+  const mailTo = (l, a, t) => 'mailto:' + l.email + '?subject=' + encodeURIComponent(a || 'SALAVERA') + '&body=' + encodeURIComponent(t);
   function ficha(tab) {
     const l = F.lead, et = etapa(l), pr = PRIO[l.prioridad], dg = l.diagnostico || {}, R0 = l.respuestas || {}, u = l.utm || {};
     const first = (l.nombre || '').split(' ')[0];
     const wa = waLink(l, `Hola ${first}, soy Daniel Salavera. He visto tu diagnóstico en la web${l.empresa ? ' para ' + l.empresa : ''} y me gustaría comentarlo contigo. ¿Te viene bien hablar?`);
-    const ml = l.email ? 'mailto:' + l.email + '?subject=' + encodeURIComponent('Tu diagnóstico · SALAVERA') + '&body=' + encodeURIComponent(`Hola ${first},\n\nGracias por completar el diagnóstico en danielsalavera.com. Me gustaría comentarlo contigo y proponerte los siguientes pasos.\n\n¿Qué día te viene bien para una llamada de 20 minutos?\n\nDaniel Salavera\nhello@danielsalavera.com · 608 408 012`) : '';
+    const ml = l.email ? 'mailto:' + l.email + '?subject=' + encodeURIComponent('Tu diagnóstico · SALAVERA') + '&body=' + encodeURIComponent(`Hola ${first},\n\nGracias por completar el diagnóstico en danielsalavera.com. Me gustaría comentarlo contigo y proponerte los siguientes pasos.\n\n¿Qué día te viene bien para hablar 20 minutos?\n\nDaniel Salavera\nhello@danielsalavera.com · 608 408 012`) : '';
     const ans = Object.entries(R0).filter(([, a]) => a && a.l && String(a.l).length);
     const ACT = { alta: 'Alta', cuestionario: 'Cuestionario', cambio: 'Cambio', nota: 'Nota', llamada: 'Llamada', email: 'Email', whatsapp: 'WhatsApp', recordatorio: 'Recordatorio', reunion: 'Reunión' };
     $('#cpFicha').innerHTML = `
-      <header class="cp-fh"><div><span class="kicker">${esc(SECT[l.sector] || l.tipo || 'Lead')}${l.landing ? ' · /descubre/' + esc(l.landing === 'principal' ? '' : l.landing) : ''}</span><h2>${esc(l.empresa || l.nombre)}</h2><p class="cp-muted">${l.empresa ? esc(l.nombre) + ' · ' : ''}Entró el ${fmtDT(l.creado)}${l.es_cliente ? ` · <b class="cp-ok">Cliente desde ${fmtD(l.cliente_desde)}</b>` : ''}</p></div>${l.puntuacion != null ? `<div class="cp-ring ${pr ? pr[1] : ''}"><b>${l.puntuacion}</b><small>${pr ? pr[0] : ''}</small></div>` : ''}</header>
-      <div class="cp-qa">${wa ? `<button class="btn solid sm" data-a="wa">WhatsApp</button>` : ''}${ml ? `<button class="btn sm" data-a="ml">Redactar correo</button>` : ''}<button class="btn sm" data-a="rec">Crear tarea</button><button class="btn sm" data-a="reu">Agendar reunión</button><button class="btn sm" data-a="pre">Generar presupuesto</button>${l.es_cliente ? '' : '<button class="btn sm" data-a="cli">Convertir en cliente</button>'}<button class="btn sm" data-a="arc">Archivar</button></div>
+      <header class="cp-fh"><div><span class="kicker">${esc(SECT[l.sector] || l.tipo || 'Lead')}${l.landing ? ' · /descubre/' + esc(l.landing === 'principal' ? '' : l.landing) : ''}${l.relacion && l.relacion !== 'contratacion' ? ' · ' + REL[l.relacion] : ''}</span><h2>${esc(l.empresa || l.nombre)}</h2><p class="cp-muted">${l.empresa ? esc(l.nombre) + ' · ' : ''}Entró el ${fmtDT(l.creado)}${l.es_cliente ? ` · <b class="cp-ok">Cliente desde ${fmtD(l.cliente_desde)}</b>` : ''}</p></div>${l.puntuacion != null ? `<div class="cp-ring ${pr ? pr[1] : ''}"><b>${l.puntuacion}</b><small>${pr ? pr[0] : ''}</small></div>` : ''}</header>
+      <div class="cp-qa">${wa ? `<button class="btn solid sm" data-a="wa">WhatsApp</button>` : ''}${ml ? `<button class="btn sm" data-a="ml">Redactar correo</button>` : ''}<button class="btn sm" data-a="rec">Crear tarea</button><button class="btn sm" data-a="reu">Agendar reunión</button>${esColab(l) ? '' : '<button class="btn sm" data-a="pre">Generar presupuesto</button>'}${l.es_cliente || esColab(l) ? '' : '<button class="btn sm" data-a="cli">Convertir en cliente</button>'}<button class="btn sm" data-a="arc">Archivar</button></div>
       <div class="cp-inline" id="cpIn" hidden></div>
       <div class="cp-fgrid">
-        <label>Etapa<select id="cpEt">${ETAPAS.map(([k, t]) => `<option value="${k}"${k === et ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Etapa<select id="cpEt">${ETAPAS.map(([k, t]) => `<option value="${k}"${k === et ? ' selected' : ''}>${(esColab(l) && ET_COL[k]) || t}</option>`).join('')}</select></label>
+        <label>Modalidad<select id="cpRel">${Object.entries(REL).map(([k, t]) => `<option value="${k}"${(l.relacion || 'contratacion') === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Próximo seguimiento<input type="date" id="cpNx" value="${esc((l.proximo_seguimiento || '').slice(0, 10))}"></label>
         ${et === 'perdido' ? `<label>Motivo de pérdida<select id="cpMot"><option value="">—</option>${MOTIVOS.map(m => `<option${l.motivo_perdida === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label>` : ''}
       </div>
+      <dl class="cp-money" aria-label="Importes">
+        <div><dt>Presupuesto declarado</dt><dd>${esc(esColab(l) ? 'No aplica' : l.presupuesto || 'Sin indicar')}</dd><small>${esColab(l) ? 'Colaboración sin remuneración' : 'Lo que indicó en el cuestionario'}</small></div>
+        <div><dt>Valor estimado</dt>${esColab(l) ? '<dd>No computa</dd><small>Cambia la modalidad si pasa a contratarse</small>' : `<dd><input type="number" min="0" step="50" id="cpVal" inputmode="decimal" value="${l.valor_estimado ?? ''}" placeholder="Sin estimar" aria-label="Valor estimado en euros"> €</dd><small>${l.valor_manual ? `Editado por ti · <button type="button" class="link" id="cpValR">volver al automático${l.valor_auto != null ? ' (' + eur(l.valor_auto) + ')' : ''}</button>` : l.valor_estimado != null ? 'Automático, según el tramo declarado' : 'Escribe un importe cuando lo tengas claro'}</small>`}</div>
+        <div><dt>Presupuesto enviado</dt><dd>${l.presupuesto_enviado ? eur(l.presupuesto_enviado.total) : '—'}</dd><small>${l.presupuesto_enviado ? esc((l.presupuesto_enviado.num || '#' + l.presupuesto_enviado.id) + ' · ' + l.presupuesto_enviado.estado) : 'Aún no has enviado ninguno'}</small></div>
+      </dl>
       <nav class="cp-tabs" role="tablist">${[['datos', 'Datos'], ['prep', 'Preparación comercial'], ['resp', 'Respuestas'], ['diag', 'Diagnóstico'], ['act', 'Actividad'], ['reu', 'Reuniones y presupuestos']].map(([k, t]) => `<button role="tab" data-t="${k}" aria-selected="${(tab || 'datos') === k}">${t}</button>`).join('')}</nav>
       <div class="cp-tab" data-p="datos"><dl class="cp-dl">
         <dt>Nombre</dt><dd>${esc(l.nombre)}</dd><dt>Empresa</dt><dd>${esc(l.empresa || '—')}</dd><dt>Email</dt><dd>${l.email ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : '—'}</dd><dt>Teléfono</dt><dd>${esc(l.telefono || '—')}</dd>
         <dt>Instagram</dt><dd>${l.instagram ? `<a href="https://instagram.com/${esc(l.instagram.replace(/^@/, ''))}" target="_blank" rel="noopener">${esc(l.instagram)}</a>` : '—'}</dd><dt>Web</dt><dd>${l.web_url ? `<a href="${esc(l.web_url)}" target="_blank" rel="noopener nofollow">${esc(l.web_url)}</a>` : '—'}</dd>
-        <dt>Prefiere</dt><dd>${esc(l.pref_contacto || l.canal || '—')}</dd><dt>Presupuesto</dt><dd>${esc(l.presupuesto || '—')}${l.valor_estimado ? ' <small class="cp-muted">(valor estimado ' + eur(l.valor_estimado) + ')</small>' : ''}</dd><dt>Urgencia</dt><dd>${esc(l.fecha || '—')}</dd>
+        <dt>Prefiere</dt><dd>${esc(l.pref_contacto || l.canal || '—')}</dd><dt>Urgencia</dt><dd>${esc(l.fecha || '—')}</dd>
         <dt>Procedencia</dt><dd>${esc(l.origen || '—')}${u.utm_source ? `<br><small>${['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].filter(k => u[k]).map(k => esc(k.replace('utm_', '')) + ': ' + esc(u[k])).join(' · ')}</small>` : ''}${u.fbclid ? '<br><small>Clic desde Meta (fbclid)</small>' : ''}${u.referrer ? '<br><small>Viene de ' + esc(u.referrer) + '</small>' : ''}</dd>
         <dt>Campaña</dt><dd>${F.campana ? `<b>${esc(F.campana.nombre)}</b>${F.campana.plataforma ? ' · ' + esc(F.campana.plataforma) : ''}` : u.utm_campaign ? `<span class="cp-muted">utm_campaign «${esc(u.utm_campaign)}» sin campaña registrada</span>` : '<span class="cp-muted">Sin atribución</span>'}</dd>
         <dt>Consentimientos</dt><dd>${l.consent_privacidad ? 'Privacidad aceptada el ' + fmtDT(l.consent_ts) : 'Formulario de contacto'}${l.consent_privacidad ? `<br><small>Comunicaciones comerciales: ${l.consent_comercial ? 'sí' : 'no'}</small>` : ''}</dd>
@@ -331,14 +357,14 @@
         return `<p class="cp-muted">Privado: solo lo ves tú en el panel. Generado con las respuestas reales de este contacto.</p>
         <section><h4>Resumen del cliente</h4><p>${esc(P.resumen)}</p></section>
         <section><h4>Necesidad principal</h4><p>${esc(P.necesidad)}</p></section>
-        <section><h4>Presupuesto declarado</h4><p><b>${esc(P.presupuesto.declarado)}</b> · ${esc(P.presupuesto.tipo)}${P.presupuesto.estimado ? ' · valor estimado ' + eur(P.presupuesto.estimado) : ''}</p>${P.presupuesto.nota ? `<p class="cp-muted">${esc(P.presupuesto.nota)}</p>` : ''}</section>
+        <section><h4>Presupuesto declarado y valor estimado</h4><p><b>${esc(P.presupuesto.declarado)}</b> · ${esc(P.presupuesto.tipo)}</p>${P.presupuesto.estimado != null ? `<p>Valor estimado: <b>${eur(P.presupuesto.estimado)}</b> (${P.presupuesto.manual ? 'editado por ti' : 'automático'})</p>` : ''}${P.presupuesto.enviado ? `<p>Presupuesto enviado: <b>${eur(P.presupuesto.enviado.total)}</b></p>` : ''}${P.presupuesto.nota ? `<p class="cp-muted">${esc(P.presupuesto.nota)}</p>` : ''}</section>
         <section><h4>Servicios recomendados</h4><p>${P.servicios.map(x => `<span class="cp-chip">${esc(x)}</span>`).join(' ') || '—'}</p></section>
         <section><h4>Estrategia de venta</h4><ul>${li(P.estrategia)}</ul></section>
         <section><h4>Posibles objeciones</h4><dl class="cp-obj">${P.objeciones.map(o => `<dt>${esc(o.o)}</dt><dd>${esc(o.a)}</dd>`).join('')}</dl></section>
         <section><h4>Argumentos comerciales</h4><ul>${li(P.argumentos)}</ul></section>
         <section><h4>Preguntas para la reunión</h4><ol>${li(P.preguntas)}</ol></section>
-        <section><h4>Mensaje inicial personalizado</h4><p class="cp-msg" id="pm1">${esc(P.mensaje_inicial)}</p><div class="cp-acts"><button class="btn sm" data-cpy="pm1">Copiar</button>${l.telefono ? `<a class="btn sm" href="${esc(waLink(l, P.mensaje_inicial))}" target="_blank" rel="noopener" data-log="whatsapp">Abrir en WhatsApp</a>` : ''}</div></section>
-        <section><h4>Mensaje de seguimiento</h4><p class="cp-msg" id="pm2">${esc(P.mensaje_seguimiento)}</p><div class="cp-acts"><button class="btn sm" data-cpy="pm2">Copiar</button>${l.telefono ? `<a class="btn sm" href="${esc(waLink(l, P.mensaje_seguimiento))}" target="_blank" rel="noopener" data-log="whatsapp">Abrir en WhatsApp</a>` : ''}</div></section>
+        <section><h4>Mensaje inicial personalizado</h4><p class="cp-muted">Canal recomendado: ${esc(P.canal_txt)}.</p><p class="cp-msg" id="pm1">${esc(P.mensaje_inicial)}</p><div class="cp-acts"><button class="btn sm" data-cpy="pm1">Copiar</button>${l.email ? `<a class="btn sm" href="${esc(mailTo(l, P.asunto, P.mensaje_inicial))}" data-log="email">Abrir en el correo</a>` : ''}${telOk(l.telefono) ? `<a class="btn sm" href="${esc(waLink(l, P.mensaje_inicial))}" target="_blank" rel="noopener" data-log="whatsapp">Abrir en WhatsApp</a>` : ''}</div></section>
+        <section><h4>Mensaje de seguimiento</h4><p class="cp-msg" id="pm2">${esc(P.mensaje_seguimiento)}</p><div class="cp-acts"><button class="btn sm" data-cpy="pm2">Copiar</button>${l.email ? `<a class="btn sm" href="${esc(mailTo(l, P.asunto, P.mensaje_seguimiento))}" data-log="email">Abrir en el correo</a>` : ''}${telOk(l.telefono) ? `<a class="btn sm" href="${esc(waLink(l, P.mensaje_seguimiento))}" target="_blank" rel="noopener" data-log="whatsapp">Abrir en WhatsApp</a>` : ''}</div></section>
         <section><h4>Oportunidades de venta adicional</h4><ul>${li(P.venta_adicional)}</ul></section>
         <section class="cp-next"><h4>Próxima acción recomendada</h4><p><b>${esc(P.proxima_accion)}</b></p></section>`; })()}</div>
       <div class="cp-tab" data-p="resp" hidden>${ans.length ? `<dl class="cp-dl">${ans.map(([k, a]) => `<dt>${esc(a.q || ({ sector: 'Tipo de proyecto', servicios: 'Servicio', inicio: 'Inicio' }[k]) || k)}</dt><dd>${/^link_|^referencias$/.test(k) ? String(Array.isArray(a.l) ? a.l.join(', ') : a.l).split(/\s+/).map(w => /^https?:\/\//.test(w) ? `<a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(w)}</a>` : esc(w)).join(' ') : esc(Array.isArray(a.l) ? a.l.join(', ') : a.l)}</dd>`).join('')}</dl>` : '<p class="cp-muted">Este contacto llegó desde el formulario de contacto, sin cuestionario.</p>'}</div>
@@ -351,6 +377,9 @@
     $$('.cp-tabs button').find(b => b.getAttribute('aria-selected') === 'true').click();
     $('#cpEt').onchange = async e => { let body = { etapa: e.target.value }; if (body.etapa === 'perdido') { const m = await ask('¿Por qué se ha perdido?', MOTIVOS); if (m === null) { e.target.value = et; return; } body.motivo_perdida = m; } if (await patch(body, 'Etapa: ' + ET[body.etapa])) reload('act'); };
     $('#cpNx').onchange = async e => { if (await patch({ proximo_seguimiento: e.target.value || null }, e.target.value ? 'Seguimiento el ' + fmtD(e.target.value) : 'Seguimiento quitado')) reload(); };
+    $('#cpRel').onchange = async e => { if (await patch({ relacion: e.target.value }, 'Modalidad: ' + REL[e.target.value])) reload(); };
+    if ($('#cpVal')) $('#cpVal').onchange = async e => { if (await patch({ valor_estimado: e.target.value === '' ? null : +e.target.value }, 'Valor estimado guardado')) reload(); };
+    if ($('#cpValR')) $('#cpValR').onclick = async () => { if (await patch({ valor_estimado: null }, 'Valor automático recuperado')) reload(); };
     if ($('#cpMot')) $('#cpMot').onchange = e => patch({ motivo_perdida: e.target.value }, 'Motivo guardado');
     $$('[data-task]').forEach(c => c.onchange = async () => { try { await req('/api/captacion/admin/tareas/' + c.dataset.task, { method: 'PATCH', body: JSON.stringify({ estado: c.checked ? 'hecha' : 'pendiente' }) }); reload('act'); } catch (e) { toast(e.message); } });
     $$('[data-cpy]').forEach(b => b.onclick = async () => { const t = $('#' + b.dataset.cpy).textContent; try { await navigator.clipboard.writeText(t); toast('Copiado'); } catch (e) { toast('Selecciona el texto y cópialo'); } });
@@ -371,7 +400,7 @@
   }
   function confirmInline(btn, msg) { if (btn.dataset.sure) return true; btn.dataset.sure = 1; const t = btn.textContent; btn.textContent = 'Pulsa otra vez para confirmar'; btn.title = msg; setTimeout(() => { delete btn.dataset.sure; btn.textContent = t; }, 4000); return false; }
 
-  window.SLVRC_ = { R, SUBS, req, esc, head, empty, toast, fmtD, fmtDT, eur, pct, main, go: s => go(s), getL: () => L, loadLeads, open: id => open(id), LANDINGS, SECT, ETAPAS, ET, etapa, waLink, confirmInline, SITE, $, $$, ask, F: () => F };
+  window.SLVRC_ = { etTxt, REL, R, SUBS, req, esc, head, empty, toast, fmtD, fmtDT, eur, pct, main, go: s => go(s), getL: () => L, loadLeads, open: id => open(id), LANDINGS, SECT, ETAPAS, ET, etapa, waLink, confirmInline, SITE, $, $$, ask, F: () => F };
   window.SLVRC = {
     sub: 'resumen',
     async enter() {

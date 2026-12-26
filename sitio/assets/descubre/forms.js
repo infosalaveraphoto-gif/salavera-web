@@ -2,6 +2,21 @@
 // Definición en datos (sin lógica) para poder editarla desde el panel en una fase posterior.
 // Tipos de paso: single | multi | fields | location
 // Condiciones: when: { id, in: [...] } muestra el paso solo si la respuesta `id` está en la lista.
+// Tramos de presupuesto: los mismos en todos los cuestionarios (identificador = importe que se lee)
+window.SLVR_PRESUPUESTOS = [
+  { v: 'menos-500', l: 'Menos de 500 €' }, { v: '500-1000', l: 'Entre 500 y 1.000 €' }, { v: '1000-2000', l: 'Entre 1.000 y 2.000 €' },
+  { v: '2000-3500', l: 'Entre 2.000 y 3.500 €' }, { v: '3500-5000', l: 'Entre 3.500 y 5.000 €' }, { v: '5000-10000', l: 'Entre 5.000 y 10.000 €' },
+  { v: 'mas-10000', l: 'Más de 10.000 €' }, { v: 'asesoramiento', l: 'Necesito asesoramiento' }];
+const PRESU = () => window.SLVR_PRESUPUESTOS.map(o => ({ ...o }));
+// Modalidades para artistas y creadores. El texto público de colaboraciones se edita en el panel (Captación › Configuración)
+const MODALIDADES = () => [{ v: 'contratacion', l: 'Contratación profesional' }, { v: 'colaboracion', l: 'Colaboración creativa' }, { v: 'mixta', l: 'Colaboración mixta' }];
+window.SLVR_COLAB = `En Salavera también desarrollamos proyectos creativos en colaboración con artistas y creadores de contenido. Valoramos cada propuesta individualmente según su potencial creativo, afinidad con nuestro estilo, alcance, disponibilidad y beneficio para ambas partes.
+
+La presentación de una propuesta no garantiza su aceptación. Las condiciones, entregables, publicaciones, costes y derechos de uso se acordarán previamente.
+
+Cuando exista una campaña comercial de una marca o una necesidad recurrente de producción, se valorará mediante una propuesta económica personalizada.`;
+// Al elegir estos sectores en el cuestionario general se continúa con el cuestionario especializado
+window.SLVR_RUTAS = { artista: 'videoclips', creador: 'creadores', restaurante: 'restaurantes' };
 window.SLVR_FORMS = {
   general: {
     id: 'general', nombre: 'Cuestionario general',
@@ -29,17 +44,13 @@ window.SLVR_FORMS = {
         { v: 'conocimientos', l: 'Falta de conocimientos' }, { v: 'equipo', l: 'Falta de equipo profesional' },
         { v: 'resultados', l: 'Mis redes no generan resultados' }, { v: 'delegar', l: 'Necesito delegar la producción' },
         { v: 'imagen', l: 'Quiero mejorar mi imagen audiovisual' }] },
-      { id: 'colaboracion', type: 'single', q: '¿Qué tipo de colaboración buscas?', options: [
+      { id: 'colaboracion', type: 'single', q: '¿Qué tipo de servicio buscas?', options: [
         { v: 'puntual', l: 'Proyecto puntual' }, { v: 'mensual', l: 'Servicio mensual' },
         { v: 'campana', l: 'Campaña de varios meses' }, { v: 'integral', l: 'Producción integral' },
         { v: 'no-claro', l: 'Todavía no lo tengo claro' }] },
       { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tienes previsto para el proyecto?',
         qAlt: { when: { id: 'colaboracion', in: ['mensual', 'campana'] }, q: '¿Qué presupuesto mensual tienes previsto?' },
-        sub: 'Es orientativo: sirve para proponerte algo realista.', options: [
-        { v: 'menos-500', l: 'Menos de 500 €' }, { v: '500-1000', l: 'Entre 500 y 1.000 €' },
-        { v: '1000-2000', l: 'Entre 1.000 y 2.000 €' }, { v: '2000-3500', l: 'Entre 2.000 y 3.500 €' },
-        { v: '3500-5000', l: 'Entre 3.500 y 5.000 €' }, { v: 'mas-5000', l: 'Más de 5.000 €' },
-        { v: 'asesoramiento', l: 'Necesito asesoramiento' }] },
+        sub: 'Es orientativo: sirve para proponerte algo realista.', options: PRESU() },
       { id: 'inicio', type: 'single', q: '¿Cuándo quieres empezar?', options: [
         { v: 'ya', l: 'Lo antes posible' }, { v: '2-semanas', l: 'En las próximas dos semanas' },
         { v: 'mes', l: 'Durante el próximo mes' }, { v: '3-meses', l: 'Dentro de tres meses' },
@@ -74,14 +85,11 @@ window.SLVR_FORMS = {
         { v: 'foto', l: 'Fotografía de carta y del local' }, { v: 'contenido-redes', l: 'Reels y contenido para redes' },
         { v: 'gestion-redes', l: 'Que nos llevéis las redes cada mes' }, { v: 'audiovisual', l: 'Vídeo de presentación del local' },
         { v: 'web-branding', l: 'Web o branding' }, { v: 'asesoramiento', l: 'No lo sé, necesito asesoramiento', solo: true }] },
-      { id: 'colaboracion', type: 'single', q: '¿Qué tipo de colaboración os encaja?', options: [
+      { id: 'colaboracion', type: 'single', q: '¿Qué tipo de servicio os encaja?', options: [
         { v: 'mensual', l: 'Un servicio mensual' }, { v: 'puntual', l: 'Una sesión o proyecto puntual' }, { v: 'no-claro', l: 'Todavía no lo tenemos claro' }] },
       { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tenéis previsto?',
         qAlt: { when: { id: 'colaboracion', in: ['mensual'] }, q: '¿Qué presupuesto mensual tenéis previsto?' },
-        sub: 'Orientativo, para proponer algo realista.', options: [
-        { v: 'menos-500', l: 'Menos de 500 €' }, { v: '500-1000', l: 'Entre 500 y 1.000 €' },
-        { v: '1000-2000', l: 'Entre 1.000 y 2.000 €' }, { v: '2000-3500', l: 'Entre 2.000 y 3.500 €' },
-        { v: 'mas-5000', l: 'Más de 3.500 €' }, { v: 'asesoramiento', l: 'Necesito asesoramiento' }] },
+        sub: 'Orientativo, para proponer algo realista.', options: PRESU() },
       { id: 'inicio', type: 'single', q: '¿Cuándo podríais empezar?', options: [
         { v: 'ya', l: 'Lo antes posible' }, { v: '2-semanas', l: 'En las próximas dos semanas' },
         { v: 'mes', l: 'El mes que viene' }, { v: '3-meses', l: 'Más adelante' }, { v: 'valorando', l: 'Estamos valorando opciones' }] }
@@ -99,9 +107,8 @@ window.SLVR_FORMS = {
       { id: 'servicios', type: 'multi', max: 5, q: '¿Qué necesitas?', sub: 'Puedes elegir varios.', options: [
         { v: 'foto', l: 'Sesiones de fotos' }, { v: 'grabacion', l: 'Grabación de vídeos' }, { v: 'edicion', l: 'Edición de vídeos' },
         { v: 'youtube', l: 'Vídeos para YouTube' }, { v: 'vertical', l: 'Contenido vertical' }, { v: 'eventos', l: 'Acompañamiento a eventos' },
-        { v: 'viajes', l: 'Viajes y rodajes fuera' }, { v: 'marcas', l: 'Campañas con marcas' }] },
-      { id: 'relacion', type: 'single', q: '¿Qué tipo de relación buscas?', options: [
-        { v: 'contratacion', l: 'Contratar a un profesional' }, { v: 'colaboracion', l: 'Proponer una colaboración' }, { v: 'mixta', l: 'Una mezcla de las dos' }] },
+        { v: 'viajes', l: 'Viajes y trabajos fuera de tu ciudad' }, { v: 'marcas', l: 'Campañas con marcas' }] },
+      { id: 'relacion', type: 'single', q: '¿Qué modalidad buscas?', colab: true, options: MODALIDADES() },
       { id: 'frecuencia_c', type: 'single', q: '¿Con qué frecuencia lo necesitas?', options: [
         { v: 'puntual', l: 'Una vez' }, { v: 'proyecto', l: 'Por proyecto (eventos, viajes, campañas)' },
         { v: 'mensual-varias', l: 'Varias veces al mes' }, { v: 'semanal', l: 'Cada semana (equipo habitual)' }] },
@@ -109,9 +116,7 @@ window.SLVR_FORMS = {
         { v: '1-4', l: 'De 1 a 4' }, { v: '5-12', l: 'De 5 a 12' }, { v: '13-30', l: 'De 13 a 30' }, { v: '30+', l: 'Más de 30' }] },
       { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tienes previsto?', when: { id: 'relacion', notIn: ['colaboracion'] },
         qAlt: { when: { id: 'frecuencia_c', in: ['mensual-varias', 'semanal'] }, q: '¿Qué presupuesto mensual tienes previsto?' },
-        sub: 'Orientativo, para proponerte algo realista.', options: [
-        { v: 'menos-500', l: 'Menos de 500 €' }, { v: '500-1000', l: 'Entre 500 y 1.000 €' }, { v: '1000-2000', l: 'Entre 1.000 y 2.000 €' },
-        { v: '2000-3500', l: 'Entre 2.000 y 3.500 €' }, { v: 'mas-5000', l: 'Más de 3.500 €' }, { v: 'asesoramiento', l: 'Necesito asesoramiento' }] },
+        sub: 'Orientativo, para proponerte algo realista. En la modalidad mixta, indica solo la parte contratada.', options: PRESU() },
       { id: 'inicio', type: 'single', q: '¿Cuándo quieres empezar?', options: [
         { v: 'ya', l: 'Lo antes posible' }, { v: '2-semanas', l: 'En las próximas dos semanas' }, { v: 'mes', l: 'El mes que viene' },
         { v: '3-meses', l: 'Más adelante' }, { v: 'valorando', l: 'Estoy valorando opciones' }] },
@@ -139,10 +144,8 @@ window.SLVR_FORMS = {
         { v: 'maquillaje', l: 'Maquillaje' }, { v: 'atrezzo', l: 'Coches o atrezo' }, { v: 'drone', l: 'Planos con dron' },
         { v: 'making', l: 'Making of' }, { v: 'fotos', l: 'Fotos para la portada' }, { v: 'nada', l: 'Lo tengo cubierto', solo: true }] },
       { id: 'ubicacion', type: 'location', q: '¿Dónde te gustaría rodar?', sub: 'Ciudad o zona. Si no lo sabes, dilo.' },
-      { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tienes previsto?', sub: 'Orientativo, para proponerte algo realista.', options: [
-        { v: 'menos-500', l: 'Menos de 500 €' }, { v: '500-1000', l: '500 a 1.000 €' }, { v: '1000-2000', l: '1.000 a 2.000 €' },
-        { v: '2000-3500', l: '2.000 a 3.500 €' }, { v: '3500-5000', l: '3.500 a 5.000 €' }, { v: '5000-10000', l: '5.000 a 10.000 €' },
-        { v: 'mas-10000', l: 'Más de 10.000 €' }, { v: 'asesoramiento', l: 'Necesito asesoramiento' }] },
+      { id: 'relacion', type: 'single', q: '¿Qué modalidad buscas?', colab: true, options: MODALIDADES() },
+      { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tienes previsto?', when: { id: 'relacion', notIn: ['colaboracion'] }, sub: 'Orientativo, para proponerte algo realista. En la modalidad mixta, indica solo la parte contratada.', options: PRESU() },
       { id: 'artista', type: 'fields', q: 'Cuéntanos quién eres', fields: [
         { id: 'nombre_artistico', l: 'Nombre artístico', req: true, ph: 'Tu nombre o el del grupo' },
         { id: 'genero', l: 'Género musical', ph: 'Urbano, pop, flamenco, rock…' }] },
@@ -160,6 +163,7 @@ window.SLVR_FORMS = {
 window.SLVR_CONTACT = {
   q: '¿A dónde te enviamos tu diagnóstico?',
   sub: 'Lo verás en pantalla al momento y te contactaremos para comentarlo.',
-  privacidad: 'He leído y acepto la política de privacidad. Usaremos tus datos solo para responder a tu solicitud.',
+  version: '2026-12-26',
+  privacidad: 'He leído y acepto la política de privacidad. Usaremos tus respuestas para preparar tu diagnóstico, valorar tu solicitud y contactarte.',
   comercial: 'Acepto recibir ocasionalmente novedades y propuestas de SALAVERA. Puedes darte de baja cuando quieras.'
 };

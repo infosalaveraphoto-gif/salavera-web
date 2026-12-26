@@ -22,7 +22,7 @@
       <form class="qz-meet" id="reunion"><h3>¿Cuándo te viene bien?</h3><p class="qz-sub">Te confirmamos el día y la hora.</p>
         <div class="qz-grid"><label class="qz-field"><span>Día preferido</span><input type="date" name="dia" min="${hoy}" required></label>
         <label class="qz-field"><span>Franja</span><select name="franja"><option>Mañana (10:00-14:00)</option><option>Tarde (16:00-20:00)</option><option>Me adapto</option></select></label>
-        <label class="qz-field"><span>Formato</span><select name="formato"><option>Videollamada</option><option>Llamada</option><option>En persona (Madrid)</option></select></label></div>
+        <label class="qz-field"><span>Formato</span><select name="formato"><option>Videollamada</option>${j.llamada === false ? '' : '<option>Llamada</option>'}<option>En persona (Madrid)</option></select></label></div>
         <p class="qz-err" role="alert"></p><div class="qz-nav"><button type="submit" class="btn solid">Solicitar reunión <span class="arr">→</span></button></div></form>`;
     const b = document.getElementById('pdf');
     if (b) b.onclick = () => window.SLVR_DOSSIER && SLVR_DOSSIER.print(d, { cliente: j.cliente, nombre: j.nombre, ref: j.ref, fecha: j.creado, url: location.href.split('#')[0] }, b);

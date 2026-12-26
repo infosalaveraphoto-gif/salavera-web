@@ -53,18 +53,44 @@
   const pf = document.querySelector('[data-portfolio]');
   if (pf && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { T.send('ViewContent'); io.disconnect(); } }, { threshold: .3 }); io.observe(pf); }
 
-  let bound = false;
-  function boot(FORM) {
-  const KEY = 'slvr_quiz_' + FORM.id + '_' + LANDING;
+  // Versión publicada desde el panel (si existe) de un cuestionario; null si no hay o tarda demasiado
+  const pubCache = {};
+  const publicado = (slug, ms) => {
+    if (PREVIEW) return Promise.resolve(null);
+    return pubCache[slug] = pubCache[slug] || (async () => {
+      try {
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+        const r = await fetch(API + '/api/captacion/publico?tipo=form&slug=' + encodeURIComponent(slug), { signal: ctl.signal });
+        clearTimeout(t); const j = await r.json(); if (j && j.contenido && Array.isArray(j.contenido.steps)) return { ...j.contenido, id: j.contenido.id || slug };
+      } catch (e) {}
+      return null;
+    })();
+  };
+  // Política de colaboraciones: texto por defecto o el publicado desde el panel
+  let colabP = null;
+  const colabTexto = () => colabP = colabP || (async () => {
+    try { const r = await fetch(API + '/api/captacion/publico?tipo=colaboraciones'); const j = await r.json(); if (j && j.texto) window.SLVR_COLAB = j.texto; } catch (e) {}
+    document.querySelectorAll('[data-colab]').forEach(el => el.innerHTML = colabHtml());
+  })();
+  const colabHtml = () => String(window.SLVR_COLAB || '').split(/\n\s*\n/).filter(x => x.trim()).map(x => `<p>${esc(x.trim())}</p>`).join('');
+
+  const RUTAS = window.SLVR_RUTAS || {};
+  const esGeneral = F => /^(vista-previa-)?general$/.test(F.id || '');
+  let bound = false, gen = 0;
+  // opt: { key, state, ruta } cuando se continúa desde el cuestionario general con uno especializado
+  function boot(FORM, opt = {}) {
+  const GEN = ++gen, RUTA = !!opt.ruta;
+  const KEY = opt.key || 'slvr_quiz_' + FORM.id + '_' + LANDING;
+  root.classList.remove('qz-done');
   // ---------- Estado ----------
   const preset = { ...(FORM.preset || {}) };
   if (root.dataset.sector && !preset.sector) {
     const so = SLVR_FORMS.general.steps[0].options.find(o => o.v === root.dataset.sector);
     if (so) preset.sector = { v: so.v, l: so.l, q: '¿Qué tipo de proyecto tienes?' };
   }
-  let S = { idem: uid(), answers: { ...preset }, i: 0, started: false, t0: Date.now(), done: false, result: null };
+  let S = opt.state || { idem: uid(), answers: { ...preset }, i: 0, started: false, t0: Date.now(), done: false, result: null };
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (!opt.state) try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
   if (saved && (Date.now() - (saved.ts || 0) > 7 * 864e5)) saved = null;
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...S, ts: Date.now() })); } catch (e) {} };
 
@@ -78,6 +104,10 @@
     return true;
   };
   const steps = () => FORM.steps.filter(visible);
+  // Pasos ya respondidos en el recorrido anterior: no se vuelven a preguntar, pero se pueden cambiar en la revisión
+  const hecho = st => (S.carried || []).includes(st.id) && !!S.answers[st.id];
+  const evento = id => RUTA ? FORM.id + ':' + id : id;
+  if (FORM.steps.some(st => st.colab)) colabTexto();
   const qText = st => { if (st.qAlt) { const v = ansV(st.qAlt.when.id); if (st.qAlt.when.in.includes(v)) return st.qAlt.q; } return st.q; };
 
   // ---------- Pintado ----------
@@ -86,9 +116,9 @@
   const stage = $('.qz-stage'), back = $('.qz-back'), bar = $('.qz-prog i'), cnt = $('.qz-count'), prog = $('.qz-prog');
 
   const setProg = (n, total, phase) => {
-    const pct = phase === 'review' ? 92 : phase === 'contact' ? 96 : phase === 'result' ? 100 : Math.round((n / (total + 2)) * 100);
+    const pct = phase === 'review' ? 92 : phase === 'contact' ? 96 : phase === 'result' ? 100 : Math.round(((n + (RUTA ? 1 : 0)) / (total + 2 + (RUTA ? 1 : 0))) * 100);
     bar.style.width = pct + '%'; prog.setAttribute('aria-valuenow', pct);
-    cnt.textContent = phase === 'q' ? `${n + 1} / ${total}` : phase === 'review' ? 'Revisión' : phase === 'contact' ? 'Último paso' : '';
+    cnt.textContent = phase === 'q' ? `${n + 1 + (RUTA ? 1 : 0)} / ${total + (RUTA ? 1 : 0)}` : phase === 'review' ? 'Revisión' : phase === 'contact' ? 'Último paso' : '';
   };
   const swap = (html, dir = 1) => {
     stage.classList.remove('in'); stage.style.setProperty('--dir', dir);
@@ -101,7 +131,7 @@
     const list = steps();
     if (S.i >= list.length) return S.i === list.length ? review(dir) : contact(dir);
     const st = list[S.i];
-    back.hidden = S.i === 0;
+    back.hidden = S.i === 0 && !RUTA;
     setProg(S.i, list.length, 'q');
     const a = S.answers[st.id];
     let body = '';
@@ -111,7 +141,8 @@
       const fopt = st.options.find(o => o.field && sel.includes(o.v));
       if (st.options.some(o => o.field)) { const of = st.options.find(o => o.field).field; body += `<label class="qz-field qz-extra"${fopt ? '' : ' hidden'}><span>${esc(of.l)}</span><input type="${of.type || 'text'}" data-fid="${of.id}" value="${esc(ansV(of.id) || '')}"></label>`; }
       if (st.type === 'multi') body += `<div class="qz-nav"><button type="button" class="btn solid qz-next" ${sel.length ? '' : 'disabled'}>Continuar <span class="arr">→</span></button><small>${st.max ? 'Hasta ' + st.max : ''}</small></div>`;
-      else if (st.options.some(o => o.field)) body += `<div class="qz-nav"><button type="button" class="btn solid qz-next" ${sel.length ? '' : 'disabled'}>Continuar <span class="arr">→</span></button></div>`;
+      if (st.colab) body += `<details class="qz-colab"><summary>Cómo funcionan las colaboraciones</summary><div data-colab>${colabHtml()}</div></details>`;
+      if (st.type === 'single' && st.options.some(o => o.field)) body += `<div class="qz-nav"><button type="button" class="btn solid qz-next" ${sel.length ? '' : 'disabled'}>Continuar <span class="arr">→</span></button></div>`;
     } else if (st.type === 'fields') {
       body = `<div class="qz-fields">${st.fields.map((f, k) => {
         const v = esc(ansV(f.id) || '');
@@ -123,13 +154,48 @@
       const chips = ['Madrid', 'Otra ciudad de España', 'Fuera de España', 'En remoto', 'Aún no lo sé'];
       body = `<div class="qz-chips">${chips.map(c => `<button type="button" class="qz-chip" aria-pressed="${v === c}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><label class="qz-field"><span>O escribe la ciudad o provincia</span><input type="text" data-fid="${st.id}" value="${esc(chips.includes(v) ? '' : v)}" placeholder="Ej.: Valencia, Toledo, Lisboa…" autocomplete="address-level2" data-focus></label><div class="qz-nav"><button type="button" class="btn solid qz-next" ${v ? '' : 'disabled'}>Continuar <span class="arr">→</span></button></div>`;
     }
-    swap(`<div class="qz-step" data-type="${st.type}"><span class="qz-num">Pregunta ${S.i + 1}</span><h2 tabindex="-1">${esc(qText(st))}</h2>${st.sub ? `<p class="qz-sub">${esc(st.sub)}</p>` : ''}${body}</div>`, dir);
+    swap(`<div class="qz-step" data-type="${st.type}"><span class="qz-num">Pregunta ${S.i + 1 + (RUTA ? 1 : 0)}</span><h2 tabindex="-1">${esc(qText(st))}</h2>${st.sub ? `<p class="qz-sub">${esc(st.sub)}</p>` : ''}${body}</div>`, dir);
     setTimeout(() => bind(st), RM ? 0 : 150);
   }
 
   function markStart() { if (!S.started) { S.started = true; T.send('QuizStart'); } }
-  function answered(st) { markStart(); T.send('QuizProgress', st.id); persist(); }
-  function next() { S.i++; persist(); render(1); scrollIn(); }
+  function answered(st) { markStart(); T.send('QuizProgress', evento(st.id)); S.stash = { ...(S.stash || {}), ...S.answers }; persist(); if (st.id === 'relacion' && ansV('relacion') === 'colaboracion') delete S.answers.presupuesto; }
+  function next() {
+    if (esGeneral(FORM) && RUTAS[ansV('sector')] && SLVR_FORMS[RUTAS[ansV('sector')]]) return irA(RUTAS[ansV('sector')]);
+    S.i++; const l = steps(); while (S.i < l.length && hecho(l[S.i])) S.i++;
+    persist(); render(1); scrollIn();
+  }
+  // Conserva del recorrido anterior solo las respuestas que existen en el cuestionario de destino
+  function compatibles(F, from) {
+    const out = {}, ids = [];
+    for (const st of F.steps) {
+      if (st.id === 'sector') continue;
+      if (st.options) {
+        const a = from[st.id]; if (!a) continue;
+        const vs = (Array.isArray(a.v) ? a.v : [a.v]).filter(v => st.options.some(o => o.v === v)); if (!vs.length) continue;
+        const ls = vs.map(v => st.options.find(o => o.v === v).l);
+        out[st.id] = st.type === 'multi' ? { v: vs, l: ls, q: st.q } : { v: vs[0], l: ls[0], q: st.q }; ids.push(st.id);
+        const ex = st.options.find(o => o.field); if (ex && from[ex.field.id] && vs.includes(ex.v)) out[ex.field.id] = from[ex.field.id];
+      } else if (st.type === 'fields') { const f = st.fields.filter(x => from[x.id]); f.forEach(x => out[x.id] = from[x.id]); if (f.length && st.fields.every(x => !x.req || from[x.id])) ids.push(st.id); }
+      else if (from[st.id]) { out[st.id] = from[st.id]; ids.push(st.id); }
+    }
+    return { out, ids };
+  }
+  // Cambia de cuestionario sin recargar: misma sesión, misma landing, misma atribución y un único inicio
+  async function irA(slug) {
+    if (S.yendo) return; S.yendo = true;
+    const F = await publicado(slug, 1200) || SLVR_FORMS[slug]; delete S.yendo; if (GEN !== gen) return;
+    const stash = { ...(S.stash || {}), ...S.answers }, sec = S.answers.sector, { out, ids } = compatibles(F, stash);
+    const st = { ...S, form: slug, stash, answers: { ...(F.preset || {}), ...out, ...(sec ? { sector: sec } : {}) }, carried: ids, i: 0 };
+    // Servicios fijados por el cuestionario (videoclips) mandan sobre los del general
+    const inst = boot(F, { key: KEY, state: st, ruta: true }); inst.continuar();
+  }
+  function volver() {
+    const G = SLVR_FORMS.general, stash = { ...(S.stash || {}), ...S.answers };
+    publicado('general', 1200).then(P => { if (GEN !== gen) return; const F = P || G; const { out, ids } = compatibles(F, stash);
+      const st = { ...S, form: 'general', stash, answers: { ...out, ...(stash.sector ? { sector: stash.sector } : {}) }, carried: ids, i: 0 };
+      boot(F, { key: KEY, state: st }).mostrar(-1); });
+  }
 
   function bind(st) {
     const opts = [...stage.querySelectorAll('.qz-opt')];
@@ -190,18 +256,20 @@
   }
   // Teclado: A, B, C… eligen opción
   root.addEventListener('keydown', e => {
+    if (GEN !== gen) return;
     if (e.target.matches('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toUpperCase(); if (k.length !== 1 || k < 'A' || k > 'Z') return;
     const b = stage.querySelectorAll('.qz-opt')[k.charCodeAt(0) - 65]; if (b) { e.preventDefault(); b.click(); }
   });
-  back.addEventListener('click', () => { if (S.i > 0) { S.i--; persist(); render(-1); } });
+  back.addEventListener('click', () => { if (S.i > 0) { S.i--; persist(); render(-1); } else if (RUTA) volver(); });
 
   // ---------- Revisión ----------
   function review(dir) {
     const list = steps();
     back.hidden = false; setProg(0, list.length, 'review');
     const rows = [];
-    if (preset.sector && FORM.id === 'general') rows.push({ k: -1, q: '¿Qué tipo de proyecto tienes?', l: preset.sector.l, edit: 'sector' });
+    if (RUTA) rows.push({ k: -1, q: '¿Qué tipo de proyecto tienes?', l: S.answers.sector.l, edit: 'ruta' });
+    else if (preset.sector && FORM.id === 'general') rows.push({ k: -1, q: '¿Qué tipo de proyecto tienes?', l: preset.sector.l, edit: 'sector' });
     list.forEach((st, k) => {
       const ids = st.type === 'fields' ? st.fields.map(f => f.id) : [st.id];
       const txt = ids.map(id => S.answers[id] && (Array.isArray(S.answers[id].l) ? S.answers[id].l.join(', ') : S.answers[id].l)).filter(Boolean).join(' · ');
@@ -213,8 +281,9 @@
       <div class="qz-nav"><button type="button" class="btn solid qz-next" data-focus>Ver mi diagnóstico <span class="arr">→</span></button></div></div>`, dir);
     setTimeout(() => {
       stage.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.edit === 'ruta') return volver();
         if (b.dataset.edit === 'sector') { delete preset.sector; delete S.answers.sector; S.i = 0; persist(); render(-1); return; }
-        S.i = +b.dataset.k; persist(); render(-1);
+        S.i = +b.dataset.k; S.carried = steps().filter((x, k) => k !== S.i && FORM.steps.includes(x)).map(x => x.id); persist(); render(-1);
       }));
       stage.querySelector('.qz-next').addEventListener('click', () => { T.send('QuizComplete'); S.i = list.length + 1; persist(); contact(1); scrollIn(); });
     }, RM ? 0 : 150);
@@ -241,7 +310,7 @@
       <label class="qz-check"><input type="checkbox" name="consent_comercial"${c.consent_comercial ? ' checked' : ''}><span>${esc(C.comercial)} <em>(opcional)</em></span></label>
       <p class="qz-err" role="alert"></p>
       <div class="qz-nav"><button type="submit" class="btn solid qz-send">Ver mi diagnóstico <span class="arr">→</span></button></div>
-      <p class="qz-legal">Responsable: Daniel Salavera Villa. Finalidad: responder a tu solicitud y preparar tu diagnóstico. No cedemos tus datos a terceros. Puedes ejercer tus derechos escribiendo a hello@danielsalavera.com.</p>
+      <p class="qz-legal">Responsable: Daniel Salavera Villa. Finalidad: preparar tu diagnóstico, valorar y priorizar tu solicitud con una puntuación interna que siempre revisa una persona, y contactarte. No vendemos tus datos; solo los tratan los proveedores técnicos que hacen funcionar la web. Puedes acceder a ellos, corregirlos o borrarlos escribiendo a hello@danielsalavera.com.</p>
     </form>`, dir);
     setTimeout(bindContact, RM ? 0 : 150);
   }
@@ -283,6 +352,7 @@
       if (c.web_url && !/^https?:\/\//i.test(c.web_url)) c.web_url = 'https://' + c.web_url;
       if (!c.consent_privacidad) return bad('Para continuar, acepta la política de privacidad.', f.consent_privacidad);
       deriveInicio();
+      { const vis = new Set(steps().flatMap(st => [st.id, ...(st.fields || []).map(x => x.id), ...(st.options || []).filter(o => o.field).map(o => o.field.id)])); FORM.steps.forEach(st => { if (!vis.has(st.id) && !preset[st.id]) delete S.answers[st.id]; }); }
       sending = true; btn.disabled = true; btn.innerHTML = 'Preparando tu diagnóstico…';
       try {
         if (PREVIEW) {
@@ -295,10 +365,10 @@
           idem: S.idem, landing: LANDING, formulario: FORM.id, sector: ansV('sector'), respuestas: S.answers, utm: T.utm, t_ms: Date.now() - S.t0,
           contacto: { nombre: c.nombre, empresa: c.empresa, email: c.email, telefono: c.telefono, instagram: c.instagram, web_url: c.web_url, pref_contacto: c.pref_contacto, mensaje: c.mensaje },
           consent_privacidad: c.consent_privacidad, consent_comercial: c.consent_comercial,
-          consent_texto: window.SLVR_CONTACT.privacidad + (c.consent_comercial ? ' | ' + window.SLVR_CONTACT.comercial : ''), web_hp: c.web_hp }) });
+          consent_texto: '[' + (window.SLVR_CONTACT.version || '') + '] ' + window.SLVR_CONTACT.privacidad + (c.consent_comercial ? ' | ' + window.SLVR_CONTACT.comercial : ''), web_hp: c.web_hp }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error(j.error || 'No hemos podido enviar tu solicitud.');
-        S.done = true; S.result = { ref: j.ref, d: j.diagnostico, nombre: c.nombre, token: j.token, cliente: c.empresa || ansV('nombre_artistico') || c.nombre }; S.contact = { nombre: c.nombre };
+        S.done = true; S.result = { ref: j.ref, d: j.diagnostico, nombre: c.nombre, token: j.token, tel: telOk(c.telefono), pref: c.pref_contacto, cliente: c.empresa || ansV('nombre_artistico') || c.nombre }; S.contact = { nombre: c.nombre };
         persist();
         T.send('Lead'); if (j.cualificado) T.send('QualifiedLead');
         result(S.result);
@@ -323,7 +393,7 @@
       <p class="qz-sum">${esc(d.resumen || '')}</p>
       ${d.secciones && window.SLVR_DIAG ? SLVR_DIAG.sections(d) : `<div class="qz-dgrid">
         <section><h3>Lo que necesitas</h3><ul>${li(d.necesidades)}</ul></section>
-        <section><h3>Servicios recomendados</h3><ul class="qz-tags">${li(d.servicios)}</ul></section>
+        <section><h3>${esc(d.t_servicios || 'Servicios recomendados')}</h3><ul class="qz-tags">${li(d.servicios)}</ul></section>
         <section><h3>Formatos sugeridos</h3><ul>${li(d.formatos)}</ul></section>
       </div>
       <section class="qz-ideas"><h3>Tres ideas para empezar</h3><ol>${(d.ideas || []).map(i => `<li><b>${esc(i.t)}</b><p>${esc(i.d)}</p></li>`).join('')}</ol></section>`}
@@ -335,10 +405,10 @@
         <button type="button" class="btn" id="qzPdf">Descargar en PDF</button>
       </div>
       ${R.token ? `<div class="qz-link qz-noprint"><p><b>Tu enlace privado</b> para volver a ver este diagnóstico cuando quieras${INAPP ? '. Desde Instagram no se puede descargar el PDF: copia el enlace y ábrelo en Safari o Chrome' : ''}.</p><div class="qz-linkrow"><input readonly value="${esc(DIAG_URL(R.token))}" aria-label="Enlace a tu diagnóstico" id="qzLinkI"><button type="button" class="btn sm" id="qzCopy">Copiar enlace</button></div></div>` : ''}
-      <form class="qz-meet qz-noprint" id="qzMeetF" hidden><h3>¿Cuándo te viene bien?</h3><p class="qz-sub">Te confirmamos el día y la hora por ${esc((S.contact && S.contact.pref_contacto) || 'WhatsApp o email')}.</p>
+      <form class="qz-meet qz-noprint" id="qzMeetF" hidden><h3>¿Cuándo te viene bien?</h3><p class="qz-sub">Te confirmamos el día y la hora por ${esc({ whatsapp: 'WhatsApp', llamada: 'teléfono', email: 'email' }[R.pref] || 'WhatsApp o email')}.</p>
         <div class="qz-grid"><label class="qz-field"><span>Día preferido</span><input type="date" name="dia" min="${min}" required></label>
         <label class="qz-field"><span>Franja</span><select name="franja"><option>Mañana (10:00-14:00)</option><option>Tarde (16:00-20:00)</option><option>Me adapto</option></select></label>
-        <label class="qz-field"><span>Formato</span><select name="formato"><option>Videollamada</option><option>Llamada</option><option>En persona (Madrid)</option></select></label></div>
+        <label class="qz-field"><span>Formato</span><select name="formato"><option>Videollamada</option>${R.tel === false ? '' : '<option>Llamada</option>'}<option>En persona (Madrid)</option></select></label></div>
         <p class="qz-err" role="alert"></p><div class="qz-nav"><button type="submit" class="btn solid">Solicitar reunión <span class="arr">→</span></button></div></form>
     </article>`, 1);
     setTimeout(() => {
@@ -368,14 +438,18 @@
 
   // ---------- Arranque ----------
   function start() { render(1); }
+  const api = { touched: () => S.started || S.done || !!saved, continuar: () => { const l = steps(); while (S.i < l.length && hecho(l[S.i])) S.i++; persist(); render(1); scrollIn(); }, mostrar: dir => { persist(); S.i > steps().length ? contact(dir) : render(dir); scrollIn(); } };
+  if (opt.state) return api;
   if (saved && saved.done && saved.result) { S = saved; result(S.result); }
   else if (saved && (saved.started || Object.keys(saved.answers || {}).length > Object.keys(preset).length)) {
     stage.innerHTML = `<div class="qz-step qz-resume"><span class="qz-num">Bienvenido de nuevo</span><h2 tabindex="-1">¿Seguimos donde lo dejaste?</h2><p class="qz-sub">Guardamos tus respuestas en este dispositivo.</p><div class="qz-nav"><button type="button" class="btn solid" id="qzCont">Continuar <span class="arr">→</span></button><button type="button" class="link" id="qzNew">Empezar de cero</button></div></div>`;
     stage.classList.add('in');
-    $('#qzCont').onclick = () => { S = { ...saved, t0: Date.now() - 60000 }; Object.assign(preset, FORM.preset || {}); S.i > steps().length ? contact(1) : render(1); };
+    $('#qzCont').onclick = async () => {
+      if (esGeneral(FORM) && saved.form && saved.form !== 'general' && SLVR_FORMS[saved.form]) { const F = await publicado(saved.form, 1200) || SLVR_FORMS[saved.form]; const n = boot(F, { key: KEY, ruta: true, state: { ...saved, t0: Date.now() - 60000 } }); return n.mostrar(1); }
+      S = { ...saved, t0: Date.now() - 60000 }; Object.assign(preset, FORM.preset || {}); S.i > steps().length ? contact(1) : render(1); };
     $('#qzNew').onclick = () => { try { localStorage.removeItem(KEY); } catch (e) {} start(); };
   } else start();
-  if (bound) return { touched: () => S.started || S.done || !!saved };
+  if (bound) return api;
   bound = true;
   // En móvil se oculta el botón flotante de WhatsApp mientras se rellena el cuestionario
   if ('IntersectionObserver' in window) new IntersectionObserver(es => document.body.classList.toggle('qz-visible', es[0].isIntersecting && !root.classList.contains('qz-done')), { threshold: .15 }).observe(root);
@@ -383,7 +457,7 @@
   document.querySelectorAll('[data-quiz-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); root.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); setTimeout(() => { const f = root.querySelector('.qz-stage [data-focus]'); if (f) f.focus({ preventScroll: true }); }, 500); }));
   // "Empezar otro diagnóstico" desde la pantalla de resultados guardada
   window.SLVR_QUIZ_RESET = () => { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
-  return { touched: () => S.started || S.done || !!saved };
+  return api;
   }
 
   // ---------- Cuestionario: versión incluida en la página + versión publicada desde el panel ----------
@@ -394,12 +468,7 @@
   let inst = local ? boot(local) : null;
   if (!inst) root.innerHTML = '<p class="qz-loading">Cargando el cuestionario…</p>';
   (async () => {
-    let pub = null;
-    if (!PREVIEW) try {
-      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 2500);
-      const r = await fetch(API + '/api/captacion/publico?tipo=form&slug=' + encodeURIComponent(slugF), { signal: ctl.signal });
-      clearTimeout(t); const j = await r.json(); if (j && j.contenido && Array.isArray(j.contenido.steps)) pub = { ...j.contenido, id: j.contenido.id || slugF };
-    } catch (e) {}
+    const pub = await publicado(slugF, 2500);
     if (pub && (!inst || !inst.touched())) inst = boot(pub);
     else if (!inst) inst = boot(SLVR_FORMS.general);
   })();

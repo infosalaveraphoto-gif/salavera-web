@@ -28,7 +28,7 @@
     ['principal', '/descubre/', 'general', '¿Qué necesita tu marca para destacar?'], ['negocios', '/descubre/negocios/', 'general', 'Empresas y negocios'],
     ['restaurantes', '/descubre/restaurantes/', 'restaurantes', 'Restaurantes'], ['videoclips', '/descubre/videoclips/', 'videoclips', 'Videoclips'],
     ['marca-personal', '/descubre/marca-personal/', 'general', 'Marca personal'], ['creadores', '/descubre/creadores/', 'creadores', 'Creadores'], ['redes-sociales', '/descubre/redes-sociales/', 'general', 'Gestión de redes'],
-    ['eventos', '/descubre/eventos/', 'general', 'Eventos'], ['bodas', '/descubre/bodas/', 'general', 'Bodas'], ['proyecto', '/descubre/proyecto/', 'general', 'Proyecto (genérica)']];
+    ['eventos', '/descubre/eventos/', 'eventos', 'Eventos'], ['bodas', '/descubre/bodas/', 'bodas', 'Bodas'], ['proyecto', '/descubre/proyecto/', 'general', 'Proyecto (genérica)']];
   const REL = { contratacion: 'Contratación profesional', colaboracion: 'Colaboración creativa', mixta: 'Colaboración mixta' };
   const esColab = l => l.relacion === 'colaboracion';
   // En colaboraciones las etapas son las mismas, con otro nombre: no hay presupuesto ni cliente
@@ -52,7 +52,9 @@
     addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cpDrawer').hidden) close(); });
     built = true;
   }
-  async function loadLeads() { const j = await req('/api/leads'); L = (j.leads || []).filter(l => !l.archivado); badges(); }
+  async function loadLeads() { const j = await req('/api/leads'); ALL = j.leads || []; L = ALL.filter(l => !l.archivado); badges(); }
+  let ALL = [], vista = 'activos', SEL = null;
+  const VISTA = { activos: l => !l.archivado, archivados: l => l.archivado && !l.papelera, papelera: l => l.papelera };
   async function loadReu() { try { REU = (await req('/api/reuniones')).reuniones || []; } catch (e) { REU = []; } }
   function badges() {
     const n = L.filter(l => etapa(l) === 'nuevo' && String(l.origen || '').startsWith('descubre')).length;
@@ -91,7 +93,7 @@
     const { d, h } = rangeDates();
     let st;
     try { st = await req('/api/captacion/admin/stats?desde=' + encodeURIComponent(d) + '&hasta=' + encodeURIComponent(h) + (filt.landing ? '&landing=' + encodeURIComponent(filt.landing) : '')); }
-    catch (e) { $('#cpRes').innerHTML = empty('No se han podido cargar las métricas', esc(e.message)); return; }
+    catch (e) { if ($('#cpRes')) $('#cpRes').innerHTML = empty('No se han podido cargar las métricas', esc(e.message)); return; }
     const ev = Object.fromEntries((st.eventos || []).map(x => [x.evento, x.n]));
     let leads = st.leads || [];
     if (filt.sector) leads = leads.filter(l => l.sector === filt.sector);
@@ -121,6 +123,7 @@
     const chart = serie.length ? `<svg class="cp-chart" viewBox="0 0 ${serie.length * 10} 100" preserveAspectRatio="none" role="img" aria-label="Leads por día">${serie.map(([k, n], i) => `<rect x="${i * 10 + 1}" y="${100 - (n / mx) * 92}" width="8" height="${(n / mx) * 92 || 0.5}" rx="1.5"><title>${k}: ${n}</title></rect>`).join('')}</svg><div class="cp-axis"><span>${fmtD(serie[0][0])}</span><span>${fmtD(serie[serie.length - 1][0])}</span></div>` : '';
     const funnel = [['Visitantes', vis], ['Iniciados', ini], ['Completados', comp], ['Cualificados', cual], ['Ganados', ganados]];
     const fmx = Math.max(1, ...funnel.map(x => x[1]));
+    if (!$('#cpRes')) return; // se cambió de sección mientras cargaba
     $('#cpRes').innerHTML = `<div class="cp-filters"><label>Sector<select id="cpFs"><option value="">Todos</option>${sectores.map(s => `<option value="${esc(s)}"${filt.sector === s ? ' selected' : ''}>${esc(SECT[s] || s)}</option>`).join('')}</select></label><label>Landing<select id="cpFl"><option value="">Todas</option>${LANDINGS.map(([k, , , t]) => `<option value="${k}"${filt.landing === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
       ${!vis && !leads.length ? empty('Todavía no hay datos en este periodo', 'Las métricas aparecerán cuando lleguen visitas y leads a las landings de <b>/descubre</b>. No se muestran cifras estimadas.') : ''}
       <div class="cp-kpis">${K.map(([t, v, s]) => `<div><span>${esc(t)}</span><b>${esc(String(v))}</b><small>${esc(s)}</small></div>`).join('')}</div>
@@ -135,7 +138,8 @@
     main().innerHTML = head('Captación', 'Leads', '<button class="btn sm" id="cpCsv">Exportar CSV</button>') + '<p class="cp-load">Cargando…</p>';
     try { await loadLeads(); } catch (e) { main().innerHTML = head('Captación', 'Leads') + empty('No se han podido cargar los leads', esc(e.message)); return; }
     const draw = () => {
-      let list = L.slice();
+      if (!$('#cpList')) return;
+      let list = ALL.filter(VISTA[vista]);
       if (origen === 'cuestionario') list = list.filter(l => String(l.origen || '').startsWith('descubre'));
       if (origen === 'contacto') list = list.filter(l => !String(l.origen || '').startsWith('descubre'));
       if (filt.sector) list = list.filter(l => l.sector === filt.sector);
@@ -143,17 +147,21 @@
       const qq = q.trim().toLowerCase();
       if (qq) list = list.filter(l => [l.nombre, l.empresa, l.email, l.telefono, l.instagram, l.tipo, l.notas].join(' ').toLowerCase().includes(qq));
       $('#cpList').innerHTML = list.length ? `<table class="cp-table cp-click"><thead><tr><th>Lead</th><th>Sector</th><th>Etapa</th><th>Puntuación</th><th>Declarado</th><th>Valor estimado</th><th>Presupuesto enviado</th><th>Entrada</th></tr></thead><tbody>${list.map(l => {
-        const pr = PRIO[l.prioridad]; return `<tr data-id="${l.id}" tabindex="0"><td><b>${esc(l.empresa || l.nombre)}</b><small>${esc(l.empresa ? l.nombre : (l.email || l.telefono || ''))}</small>${l.relacion && l.relacion !== 'contratacion' ? `<span class="cp-chip cp-rel">${REL[l.relacion]}</span>` : ''}</td><td>${esc(SECT[l.sector] || l.tipo || '—')}</td><td><span class="cp-et et-${etapa(l)}">${esc(etTxt(l))}</span></td><td>${l.puntuacion != null ? `<span class="cp-score ${pr ? pr[1] : ''}" title="${pr ? pr[0] : ''}">${l.puntuacion}</span>` : '<span class="cp-muted">—</span>'}</td><td>${esc(esColab(l) ? 'No aplica' : l.presupuesto || '—')}</td><td>${esColab(l) || l.valor_estimado == null ? '—' : eur(l.valor_estimado) + (l.valor_manual ? '<small>editado</small>' : '')}</td><td>${l.enviado_total != null ? eur(l.enviado_total) : '—'}</td><td>${fmtD(l.creado)}${l.proximo_seguimiento ? `<small>Seguimiento: ${fmtD(l.proximo_seguimiento)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
-        : empty(L.length ? 'No hay leads con este filtro' : 'Todavía no hay leads', L.length ? '' : 'Cuando alguien complete el cuestionario de /descubre aparecerá aquí automáticamente.');
+        const pr = PRIO[l.prioridad]; return `<tr data-id="${l.id}" tabindex="0"><td><div class="gs-td">${SEL.caja(l)}<div><b>${esc(l.empresa || l.nombre)}${SLVRG.chip(l)}</b><small>${esc(l.empresa ? l.nombre : (l.email || l.telefono || ''))}</small>${l.relacion && l.relacion !== 'contratacion' ? `<span class="cp-chip cp-rel">${REL[l.relacion]}</span>` : ''}</div></div></td><td>${esc(SECT[l.sector] || l.tipo || '—')}</td><td><span class="cp-et et-${etapa(l)}">${esc(etTxt(l))}</span></td><td>${l.puntuacion != null ? `<span class="cp-score ${pr ? pr[1] : ''}" title="${pr ? pr[0] : ''}">${l.puntuacion}</span>` : '<span class="cp-muted">—</span>'}</td><td>${esc(esColab(l) ? 'No aplica' : l.presupuesto || '—')}</td><td>${esColab(l) || l.valor_estimado == null ? '—' : eur(l.valor_estimado) + (l.valor_manual ? '<small>editado</small>' : '')}</td><td>${l.enviado_total != null ? eur(l.enviado_total) : '—'}</td><td>${fmtD(l.creado)}${l.proximo_seguimiento ? `<small>Seguimiento: ${fmtD(l.proximo_seguimiento)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table>`
+        : empty(vista === 'papelera' ? 'La papelera está vacía' : vista === 'archivados' ? 'No hay nada archivado' : ALL.length ? 'No hay leads con este filtro' : 'Todavía no hay leads', ALL.length ? '' : 'Cuando alguien complete el cuestionario de /descubre aparecerá aquí automáticamente.');
+      SEL.lista(list, vista); SEL.escuchar($('#cpList'));
       $$('#cpList tr[data-id]').forEach(tr => { tr.onclick = () => open(+tr.dataset.id); tr.onkeydown = e => { if (e.key === 'Enter') open(+tr.dataset.id); }; });
     };
+    SEL = SLVRG.seleccion(draw);
     const sectores = [...new Set(L.map(l => l.sector).filter(Boolean))];
-    main().innerHTML = head('Captación', 'Leads', '<button class="btn sm" id="cpCsv">Exportar CSV</button>') + `<div class="cp-filters"><input type="search" id="cpQ" placeholder="Buscar por nombre, empresa, email, teléfono…" value="${esc(q)}" aria-label="Buscar leads"><label>Origen<select id="cpO"><option value="todos">Todos</option><option value="cuestionario"${origen === 'cuestionario' ? ' selected' : ''}>Cuestionario /descubre</option><option value="contacto"${origen === 'contacto' ? ' selected' : ''}>Formulario de contacto</option></select></label><label>Sector<select id="cpS"><option value="">Todos</option>${sectores.map(s => `<option value="${esc(s)}"${filt.sector === s ? ' selected' : ''}>${esc(SECT[s] || s)}</option>`).join('')}</select></label><label>Modalidad<select id="cpM"><option value="">Todas</option>${Object.entries(REL).map(([k, t]) => `<option value="${k}"${modal === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div id="cpList"></div>`;
+    main().innerHTML = head('Captación', 'Leads', '<div class="cp-acts"><button class="btn solid sm" id="cpNew">+ Nuevo contacto</button><button class="btn sm" id="cpCsv">Exportar CSV</button></div>') + `<nav class="cp-tabs cp-subtabs">${[['activos', 'Activos'], ['archivados', 'Archivados'], ['papelera', 'Papelera']].map(([k, t]) => `<button data-vs="${k}" aria-selected="${vista === k}">${t} · ${ALL.filter(VISTA[k]).length}</button>`).join('')}</nav><div class="cp-filters"><input type="search" id="cpQ" placeholder="Buscar por nombre, empresa, email, teléfono…" value="${esc(q)}" aria-label="Buscar leads"><label>Origen<select id="cpO"><option value="todos">Todos</option><option value="cuestionario"${origen === 'cuestionario' ? ' selected' : ''}>Cuestionario /descubre</option><option value="contacto"${origen === 'contacto' ? ' selected' : ''}>Formulario de contacto</option></select></label><label>Sector<select id="cpS"><option value="">Todos</option>${sectores.map(s => `<option value="${esc(s)}"${filt.sector === s ? ' selected' : ''}>${esc(SECT[s] || s)}</option>`).join('')}</select></label><label>Modalidad<select id="cpM"><option value="">Todas</option>${Object.entries(REL).map(([k, t]) => `<option value="${k}"${modal === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div id="cpList"></div>`;
+    $('#cpList').before(SEL.bar); $$('[data-vs]').forEach(b => b.onclick = () => { vista = b.dataset.vs; R.leads(); });
+    $('#cpNew').onclick = async () => { const id = await SLVRG.formulario(); if (id) open(id); };
     $('#cpQ').oninput = e => { q = e.target.value; draw(); };
     $('#cpO').onchange = e => { origen = e.target.value; draw(); };
     $('#cpS').onchange = e => { filt.sector = e.target.value; draw(); };
     $('#cpM').onchange = e => { modal = e.target.value; draw(); };
-    $('#cpCsv').onclick = () => { const cols = ['creado', 'nombre', 'empresa', 'email', 'telefono', 'instagram', 'sector', 'landing', 'etapa', 'puntuacion', 'prioridad', 'relacion', 'presupuesto', 'valor_estimado', 'enviado_total', 'proximo_seguimiento']; const qv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; const CAB = { relacion: 'modalidad', presupuesto: 'presupuesto_declarado', enviado_total: 'presupuesto_enviado' }; const csv = [cols.map(c => CAB[c] || c).join(';'), ...L.map(x => cols.map(c => qv(c === 'etapa' ? etTxt(x) : c === 'relacion' ? REL[x.relacion] || '' : x[c])).join(';'))].join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'leads-salavera.csv'; a.click(); };
+    $('#cpCsv').onclick = () => { const cols = ['creado', 'nombre', 'empresa', 'email', 'telefono', 'instagram', 'sector', 'landing', 'etapa', 'puntuacion', 'prioridad', 'relacion', 'presupuesto', 'valor_estimado', 'enviado_total', 'proximo_seguimiento']; const qv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; const CAB = { relacion: 'modalidad', presupuesto: 'presupuesto_declarado', enviado_total: 'presupuesto_enviado' }; const csv = [cols.map(c => CAB[c] || c).join(';'), ...ALL.filter(VISTA[vista]).map(x => cols.map(c => qv(c === 'etapa' ? etTxt(x) : c === 'relacion' ? REL[x.relacion] || '' : x[c])).join(';'))].join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'leads-salavera.csv'; a.click(); };
     draw();
   };
 
@@ -206,13 +214,19 @@
     const who = r => `<b>${esc(r.empresa || r.nombre || 'Lead #' + r.lead_id)}</b>`;
     const pref = r => { try { const p = JSON.parse(r.preferencia || '{}'); return [p.dia && fmtD(p.dia), p.franja, p.formato].filter(Boolean).join(' · '); } catch (e) { return ''; } };
     main().innerHTML = head('Captación', 'Calendario de reuniones') + `
-      <section class="cp-card"><h3>Solicitudes desde las landings ${sol.length ? `<span class="cp-badge on">${sol.length}</span>` : ''}</h3>${sol.length ? `<ul class="cp-mlist">${sol.map(r => `<li>${who(r)}<span>Prefiere: ${esc(pref(r) || '—')}</span><div class="cp-acts"><input type="datetime-local" data-dt="${r.id}" aria-label="Fecha y hora"><button class="btn solid sm" data-conf="${r.id}" data-lead="${r.lead_id}" data-fmt="${esc(r.formato || '')}">Confirmar</button><button class="btn sm" data-open="${r.lead_id}">Ver ficha</button><button class="btn sm" data-st="cancelada" data-r="${r.id}">Descartar</button></div></li>`).join('')}</ul>` : '<p class="cp-muted">No hay solicitudes pendientes.</p>'}</section>
-      <section class="cp-card"><h3>Próximas reuniones</h3>${prox.length ? `<ul class="cp-mlist">${prox.map(r => `<li><time>${fmtDT(r.inicio)}</time>${who(r)}<span>${esc(r.formato || '')}${r.lugar ? ' · ' + esc(r.lugar) : ''}</span><div class="cp-acts"><button class="btn sm" data-ics="${r.id}">Añadir al calendario (.ics)</button><button class="btn sm" data-st="realizada" data-r="${r.id}">Realizada</button><button class="btn sm" data-st="cancelada" data-r="${r.id}">Cancelar</button><button class="btn sm" data-open="${r.lead_id}">Ver ficha</button></div></li>`).join('')}</ul>` : '<p class="cp-muted">No hay reuniones agendadas. Puedes agendarlas desde la ficha de cada lead.</p>'}</section>
-      <section class="cp-card"><h3>Historial</h3>${pas.length ? `<ul class="cp-mlist">${pas.map(r => `<li><time>${fmtDT(r.inicio)}</time>${who(r)}<span class="cp-et">${esc(r.estado)}</span></li>`).join('')}</ul>` : '<p class="cp-muted">Sin reuniones pasadas.</p>'}</section>`;
+      <section class="cp-card"><h3>Solicitudes desde las landings ${sol.length ? `<span class="cp-badge on">${sol.length}</span>` : ''}</h3>${sol.length ? `<ul class="cp-mlist">${sol.map(r => `<li>${who(r)}<span>Prefiere: ${esc(pref(r) || '—')}</span><div class="cp-acts"><input type="datetime-local" data-dt="${r.id}" aria-label="Fecha y hora"><button class="btn solid sm" data-conf="${r.id}" data-lead="${r.lead_id}" data-fmt="${esc(r.formato || '')}">Confirmar</button><button class="btn sm" data-open="${r.lead_id}">Ver ficha</button><button class="btn sm" data-st="cancelada" data-r="${r.id}">Descartar</button><button class="btn sm gs-rojo" data-rx="${r.id}">Eliminar</button></div></li>`).join('')}</ul>` : '<p class="cp-muted">No hay solicitudes pendientes.</p>'}</section>
+      <section class="cp-card"><h3>Próximas reuniones</h3>${prox.length ? `<ul class="cp-mlist">${prox.map(r => `<li><time>${fmtDT(r.inicio)}</time>${who(r)}<span>${esc(r.formato || '')}${r.lugar ? ' · ' + esc(r.lugar) : ''}</span><div class="cp-acts"><button class="btn sm" data-ics="${r.id}">Añadir al calendario (.ics)</button><button class="btn sm" data-st="realizada" data-r="${r.id}">Realizada</button><button class="btn sm" data-st="cancelada" data-r="${r.id}">Cancelar</button><button class="btn sm" data-rc="${r.id}">Cambiar fecha</button><button class="btn sm gs-rojo" data-rx="${r.id}">Eliminar</button><button class="btn sm" data-open="${r.lead_id}">Ver ficha</button></div></li>`).join('')}</ul>` : '<p class="cp-muted">No hay reuniones agendadas. Puedes agendarlas desde la ficha de cada lead.</p>'}</section>
+      <section class="cp-card"><h3>Historial</h3>${pas.length ? `<ul class="cp-mlist">${pas.map(r => `<li><time>${fmtDT(r.inicio)}</time>${who(r)}<span class="cp-et">${esc(r.estado)}</span><div class="cp-acts"><button class="btn sm" data-open="${r.lead_id}">Ver ficha</button><button class="btn sm gs-rojo" data-rx="${r.id}">Eliminar</button></div></li>`).join('')}</ul>` : '<p class="cp-muted">Sin reuniones pasadas.</p>'}</section>`;
     $$('[data-open]').forEach(b => b.onclick = () => open(+b.dataset.open));
     $$('[data-st]').forEach(b => b.onclick = async () => { try { await req('/api/reuniones/' + b.dataset.r, { method: 'PATCH', body: JSON.stringify({ estado: b.dataset.st }) }); toast('Reunión actualizada'); R.reuniones(); } catch (e) { toast(e.message); } });
     $$('[data-conf]').forEach(b => b.onclick = async () => { const dt = $(`[data-dt="${b.dataset.conf}"]`).value; if (!dt) { toast('Elige fecha y hora'); return; } try { await req('/api/reuniones', { method: 'POST', body: JSON.stringify({ lead_id: +b.dataset.lead, inicio: new Date(dt).toISOString(), formato: b.dataset.fmt, solicitud_id: +b.dataset.conf }) }); toast('Reunión agendada'); R.reuniones(); } catch (e) { toast(e.message); } });
     $$('[data-ics]').forEach(b => b.onclick = () => ics(REU.find(r => r.id === +b.dataset.ics)));
+    $$('[data-rx]').forEach(b => b.onclick = async () => { if (await SLVRG.borrarDoc('/api/reuniones/', +b.dataset.rx, 'esta reunión')) R.reuniones(); });
+    $$('[data-rc]').forEach(b => b.onclick = async () => {
+      const r = REU.find(x => x.id === +b.dataset.rc), d = new Date(r.inicio), loc = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+      const v = await SLVRG.ventana(`<form><h2>Cambiar la reunión</h2><p>El panel no avisa a la otra persona: escríbele tú.</p><label>Fecha y hora<input type="datetime-local" name="i" value="${loc}" required></label><label>Formato<select name="f">${['Videollamada', 'Llamada', 'En persona'].map(x => `<option${x === r.formato ? ' selected' : ''}>${x}</option>`).join('')}</select></label><div class="gs-f"><button type="button" class="btn sm" data-no>Cancelar</button><button class="btn solid sm">Guardar</button></div></form>`, (w, fin) => { w.querySelector('form').onsubmit = e => { e.preventDefault(); fin(Object.fromEntries(new FormData(e.target))); }; });
+      if (v) try { await req('/api/reuniones/' + r.id, { method: 'PATCH', body: JSON.stringify({ inicio: new Date(v.i).toISOString(), formato: v.f }) }); toast('Reunión cambiada'); R.reuniones(); } catch (e) { toast(e.message); }
+    });
   };
   function ics(r) {
     if (!r) return; const s = new Date(r.inicio), e = new Date(s.getTime() + (r.duracion || 30) * 6e4);
@@ -329,7 +343,8 @@
     const ACT = { alta: 'Alta', cuestionario: 'Cuestionario', cambio: 'Cambio', nota: 'Nota', llamada: 'Llamada', email: 'Email', whatsapp: 'WhatsApp', recordatorio: 'Recordatorio', reunion: 'Reunión' };
     $('#cpFicha').innerHTML = `
       <header class="cp-fh"><div><span class="kicker">${esc(SECT[l.sector] || l.tipo || 'Lead')}${l.landing ? ' · /descubre/' + esc(l.landing === 'principal' ? '' : l.landing) : ''}${l.relacion && l.relacion !== 'contratacion' ? ' · ' + REL[l.relacion] : ''}</span><h2>${esc(l.empresa || l.nombre)}</h2><p class="cp-muted">${l.empresa ? esc(l.nombre) + ' · ' : ''}Entró el ${fmtDT(l.creado)}${l.es_cliente ? ` · <b class="cp-ok">Cliente desde ${fmtD(l.cliente_desde)}</b>` : ''}</p></div>${l.puntuacion != null ? `<div class="cp-ring ${pr ? pr[1] : ''}"><b>${l.puntuacion}</b><small>${pr ? pr[0] : ''}</small></div>` : ''}</header>
-      <div class="cp-qa">${wa ? `<button class="btn solid sm" data-a="wa">WhatsApp</button>` : ''}${ml ? `<button class="btn sm" data-a="ml">Redactar correo</button>` : ''}<button class="btn sm" data-a="rec">Crear tarea</button><button class="btn sm" data-a="reu">Agendar reunión</button>${esColab(l) ? '' : '<button class="btn sm" data-a="pre">Generar presupuesto</button>'}${l.es_cliente || esColab(l) ? '' : '<button class="btn sm" data-a="cli">Convertir en cliente</button>'}<button class="btn sm" data-a="arc">Archivar</button><button class="btn sm" data-a="priv">Privacidad</button></div>
+      <div class="cp-qa">${wa ? `<button class="btn solid sm" data-a="wa">WhatsApp</button>` : ''}${ml ? `<button class="btn sm" data-a="ml">Redactar correo</button>` : ''}<button class="btn sm" data-a="rec">Crear tarea</button><button class="btn sm" data-a="reu">Agendar reunión</button>${esColab(l) ? '' : '<button class="btn sm" data-a="pre">Generar presupuesto</button>'}${l.es_cliente || esColab(l) ? '' : '<button class="btn sm" data-a="cli">Convertir en cliente</button>'}<button class="btn sm" data-a="priv">Privacidad</button></div>
+      <div class="gs-acts" id="cpGs">${SLVRG.botones(l)}</div>
       <div class="cp-inline" id="cpIn" hidden></div>
       <div class="cp-fgrid">
         <label>Etapa<select id="cpEt">${ETAPAS.map(([k, t]) => `<option value="${k}"${k === et ? ' selected' : ''}>${(esColab(l) && ET_COL[k]) || t}</option>`).join('')}</select></label>
@@ -373,8 +388,8 @@
       <div class="cp-tab" data-p="reu" hidden><h4>Reuniones</h4>${F.reuniones.length ? `<ul class="cp-mlist">${F.reuniones.map(r => `<li><time>${r.inicio ? fmtDT(r.inicio) : 'Solicitada'}</time><span class="cp-et">${esc(r.estado)}</span><span>${esc(r.formato || '')}</span></li>`).join('')}</ul>` : '<p class="cp-muted">Sin reuniones.</p>'}<h4>Presupuestos</h4>${F.presupuestos.length ? `<ul class="cp-mlist">${F.presupuestos.map(p => `<li><b>${esc(p.num || '#' + p.id)}</b><span>${esc(p.titulo || '')}</span><span class="cp-et">${esc(p.estado)}</span><span>${eur(p.total)}</span></li>`).join('')}</ul>` : '<p class="cp-muted">Sin presupuestos.</p>'}<h4>Facturas</h4>${F.facturas.length ? `<ul class="cp-mlist">${F.facturas.map(p => `<li><b>${esc(p.num || '#' + p.id)}</b><span class="cp-et">${esc(p.estado)}</span><span>${eur(p.total)}</span></li>`).join('')}</ul>` : '<p class="cp-muted">Sin facturas.</p>'}</div>`;
     const patch = async (body, msg) => { try { const j = await req('/api/leads/' + l.id, { method: 'PATCH', body: JSON.stringify(body) }); Object.assign(l, body, { etapa: j.etapa, estado: j.estado }); toast(msg || 'Guardado'); window.dispatchEvent(new Event('slvr:leads')); return true; } catch (e) { toast('No se ha podido guardar: ' + e.message); return false; } };
     const reload = async t => { F = await req('/api/leads/' + l.id); ficha(t); };
-    $$('.cp-tabs button').forEach(b => b.onclick = () => { $$('.cp-tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.cp-tab').forEach(p => p.hidden = p.dataset.p !== b.dataset.t); });
-    $$('.cp-tabs button').find(b => b.getAttribute('aria-selected') === 'true').click();
+    $$('#cpFicha .cp-tabs button').forEach(b => b.onclick = () => { $$('#cpFicha .cp-tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.cp-tab').forEach(p => p.hidden = p.dataset.p !== b.dataset.t); });
+    $$('#cpFicha .cp-tabs button').find(b => b.getAttribute('aria-selected') === 'true').click();
     $('#cpEt').onchange = async e => { let body = { etapa: e.target.value }; if (body.etapa === 'perdido') { const m = await ask('¿Por qué se ha perdido?', MOTIVOS); if (m === null) { e.target.value = et; return; } body.motivo_perdida = m; } if (await patch(body, 'Etapa: ' + ET[body.etapa])) reload('act'); };
     $('#cpNx').onchange = async e => { if (await patch({ proximo_seguimiento: e.target.value || null }, e.target.value ? 'Seguimiento el ' + fmtD(e.target.value) : 'Seguimiento quitado')) reload(); };
     $('#cpRel').onchange = async e => { if (await patch({ relacion: e.target.value }, 'Modalidad: ' + REL[e.target.value])) reload(); };
@@ -386,6 +401,7 @@
     let tn; $('#cpNotes').oninput = e => { clearTimeout(tn); tn = setTimeout(() => patch({ notas: e.target.value }, 'Nota guardada'), 700); };
     $('#cpNote').onsubmit = async e => { e.preventDefault(); const f = e.target; if (!f.texto.value.trim()) return; try { await req('/api/leads/' + l.id + '/actividad', { method: 'POST', body: JSON.stringify({ tipo: f.tipo.value, texto: f.texto.value }) }); reload('act'); } catch (x) { toast(x.message); } };
     $$('[data-log]').forEach(a => a.addEventListener('click', () => req('/api/leads/' + l.id + '/actividad', { method: 'POST', body: JSON.stringify({ tipo: a.dataset.log, texto: a.dataset.log === 'whatsapp' ? 'Abierto WhatsApp para contactar.' : 'Redactado un correo.' }) }).catch(() => {})));
+    SLVRG.enlazar($('#cpGs'), l, a => ['papelera', 'restaurar', 'borrar', 'archivar', 'desarchivar'].includes(a) ? close() : reload());
     const inl = $('#cpIn');
     $$('[data-a]').forEach(b => b.onclick = async () => {
       const a = b.dataset.a;
@@ -396,12 +412,11 @@
       if (a === 'pre') { if (!window.SLVRQ) return; const servs = (R0.servicios && R0.servicios.l) ? [].concat(R0.servicios.l).join(', ') : l.tipo; close(); SLVRQ.fromLead({ id: l.id, nombre: l.empresa || l.nombre, tipo: servs, lugar: l.lugar, fecha: l.fecha }); }
       if (a === 'cli') { if (await patch({ es_cliente: true }, 'Convertido en cliente')) reload('act'); }
       if (a === 'priv') { $('#cpDrawer').hidden = true; document.body.style.overflow = ''; go('privacidad'); SLVRPV.ficha(l.id); return; }
-      if (a === 'arc') { if (confirmInline(b, '¿Archivar? Saldrá de las listas, pero no se borra. Se recupera desde Privacidad.')) { if (await patch({ archivado: true }, 'Archivado')) close(); } }
     });
   }
   function confirmInline(btn, msg) { if (btn.dataset.sure) return true; btn.dataset.sure = 1; const t = btn.textContent; btn.textContent = 'Pulsa otra vez para confirmar'; btn.title = msg; setTimeout(() => { delete btn.dataset.sure; btn.textContent = t; }, 4000); return false; }
 
-  window.SLVRC_ = { sub: () => sub, etTxt, REL, R, SUBS, req, esc, head, empty, toast, fmtD, fmtDT, eur, pct, main, go: s => go(s), getL: () => L, loadLeads, open: id => open(id), LANDINGS, SECT, ETAPAS, ET, etapa, waLink, confirmInline, SITE, $, $$, ask, F: () => F };
+  window.SLVRC_ = { cerrar: () => { $('#cpDrawer').hidden = true; document.body.style.overflow = ''; }, sub: () => sub, etTxt, REL, R, SUBS, req, esc, head, empty, toast, fmtD, fmtDT, eur, pct, main, go: s => go(s), getL: () => L, loadLeads, open: id => open(id), LANDINGS, SECT, ETAPAS, ET, etapa, waLink, confirmInline, SITE, $, $$, ask, F: () => F };
   window.SLVRC = {
     sub: 'resumen',
     async enter() {

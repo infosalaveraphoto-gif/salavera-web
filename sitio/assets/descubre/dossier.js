@@ -23,6 +23,7 @@
     meta = meta || {};
     const sector = d.sector || 'otro';
     const ph = await photos(sector, 4);
+    let fondo = null; for (const f of ((await fotosJson())[sector] || {}).fondo || []) if ((fondo = await load(f, 3000))) break;
     const fecha = (meta.fecha ? new Date(meta.fecha) : new Date()).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
     const cliente = meta.cliente || 'Tu proyecto';
     const waTxt = `Hola Daniel, soy ${meta.nombre || cliente}. He leído mi diagnóstico${meta.ref ? ' (ref. ' + meta.ref + ')' : ''} y me gustaría comentarlo.`;
@@ -50,7 +51,7 @@
       </section>
       <div class="dp-body">${window.SLVR_DIAG ? window.SLVR_DIAG.sections({ ...d, secciones: (d.secciones || []).filter(x => x.k !== 'chips') }) : ''}</div>
       <section class="dp-back">
-        ${ph[1] || ph[0] ? `<div class="dp-back-img" style="background-image:url('${esc((ph[1] || ph[0]).src)}')"></div>` : ''}
+        ${fondo ? `<div class="dp-back-img" style="background-image:url('${esc(fondo)}')"></div>` : ''}
         <div class="dp-back-in">
           <div class="dp-logo">${logo()}</div>
           <div class="dp-back-main"><div class="dp-back-extra"></div>
@@ -87,12 +88,22 @@
       }
       return { page, cur, where };
     };
+    // La contraportada mide 296 mm; su contenido, con el margen de 16 mm incluido, tiene que caber en ella
+    const cabe = () => { const i = el.querySelector('.dp-back-in'); i.style.cssText = 'position:relative;inset:auto;height:auto'; const h = mm(i.getBoundingClientRect().height); i.style.cssText = ''; return h <= 292; };
     try {
       const r = simulate();
       if (r.page > 1 && r.cur < MIN) {
         const extra = el.querySelector('.dp-back-extra');
-        r.where.filter(w => w.page === r.page && !w.b.classList.contains('dp-intro')).forEach(w => extra.appendChild(w.b));
+        const back = el.querySelector('.dp-back'), ult = r.where.filter(w => w.page === r.page && !w.b.classList.contains('dp-intro')).map(w => ({ b: w.b, p: w.b.parentNode, n: w.b.nextSibling }));
+        // Se prueba a pasar todas y, si no caben, una sola que baste para quitar esa página. Si nada encaja, conservan su página
+        const probar = l => {
+          l.forEach(x => extra.appendChild(x.b));
+          for (const justa of [false, true]) { back.classList.toggle('dp-justa', justa); if (cabe() && simulate().page < r.page) return true; }
+          back.classList.remove('dp-justa'); [...l].reverse().forEach(x => x.p.insertBefore(x.b, x.n)); return false;
+        };
+        [ult, ...ult.map(x => [x])].some(probar);
       }
+      if (!cabe()) el.querySelector('.dp-back').classList.add('dp-justa');
     } catch (e) {}
     el.remove(); el.style.cssText = '';
   }

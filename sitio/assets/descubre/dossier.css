@@ -92,6 +92,10 @@
 /* Secciones que pasan a la contraportada para no dejar una página casi vacía */
 .dp-back-extra{margin:0 0 8mm}
 .dp-back-extra .dg-s{border-top:1px solid rgba(239,233,223,.25)!important;padding:3mm 0!important}
-.dp-back-extra .dg-s,.dp-back-extra .dg-s *{color:#efe9df!important}
-.dp-back-extra .dg-s h3{color:#d9a28f!important}
-.dp-back-extra .dg-hl .dg-h{color:#fff!important;font-size:13pt!important}
+.dp .dp-back-extra .dg-s,.dp .dp-back-extra .dg-s :is(p,li,b,span,div,small,figcaption,ul,ol,td,th){color:#efe9df!important}
+.dp .dp-back-extra .dg-s h3,.dp .dp-back-extra .dg-pt span,.dp .dp-back-extra .dg-tl span,.dp .dp-back-extra .dg-week b,.dp .dp-back-extra .dg-ideas li::before{color:#d9a28f!important}
+.dp .dp-back-extra .dg-hl .dg-h{color:#fff!important;font-size:13pt!important}
+.dp .dp-back-extra .dg-pil i{background:linear-gradient(90deg,#d9a28f var(--w),rgba(239,233,223,.25) var(--w))!important}
+.dp-justa .dp-back-in{gap:6mm}.dp-justa .dp-pasos{font-size:10.5pt;margin-bottom:6mm}.dp-justa h2{font-size:21pt}.dp-justa .dp-serv{margin-bottom:5mm}.dp-justa .dp-logo svg{width:34mm}
+
+.dp .dp-back-extra .dg-ideas{grid-template-columns:repeat(3,1fr)!important;gap:4mm 6mm!important}

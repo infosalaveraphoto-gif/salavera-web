@@ -334,7 +334,7 @@ function puntuar(r, c, pesosAll) {
   let fq = rec ? (fc === 'mensual-varias' ? 0.85 : 1) : { puntual: 0.3, proyecto: 0.5, integral: 0.6, 'no-claro': 0.4 }[colab || fc] ?? 0.35;
   if (sector === 'boda') fq = 0.1;
   const loc = val(r, 'locales'); if (loc && loc !== '1' && loc !== 'apertura') fq += 0.1;
-  const sq = add('recurrencia', fq, lbl(r, 'colaboracion') || lbl(r, 'frecuencia_c') || (sector === 'boda' ? 'Encargo único' : 'Sin definir'));
+  const sq = add('recurrencia', fq, lbl(r, 'colaboracion') || lbl(r, 'frecuencia_c') || (sector === 'boda' ? 'Encargo único' : sector === 'evento' ? 'Encargo puntual' : 'Sin definir'));
   // Urgencia
   const su = add('urgencia', URG_F[val(r, 'inicio')] ?? 0.4, lbl(r, 'inicio') || 'Sin fecha');
   // Capacidad de contratación
@@ -439,9 +439,9 @@ async function capPublic(req, env, p) {
     const idem = clip(d.idem, 60);
     if (!/^[a-z0-9-]{16,60}$/i.test(idem)) return json({ ok: false, error: 'Solicitud no válida' }, 400, cors(req));
     // Doble envío accidental: misma clave → misma respuesta
-    const prev = await D.prepare("SELECT id,diagnostico,priv_estado FROM leads WHERE idem=? OR (','||IFNULL(idem_prev,'')||',') LIKE ?").bind(idem, '%,' + idem + ',%').first();
+    const prev = await D.prepare("SELECT id,diagnostico,respuestas,empresa,priv_estado FROM leads WHERE idem=? OR (','||IFNULL(idem_prev,'')||',') LIKE ?").bind(idem, '%,' + idem + ',%').first();
     if (prev && prev.priv_estado) return json({ ok: false, error: 'Esta solicitud ya no está disponible. Escríbenos si necesitas ayuda.' }, 410, cors(req));
-    if (prev) { let dg = null; try { dg = JSON.parse(prev.diagnostico || 'null'); } catch {} return json({ ok: true, ref: prev.id, diagnostico: dg, repetido: true }, 200, cors(req)); }
+    if (prev) { let dg = null, rp = {}; try { dg = JSON.parse(prev.diagnostico || 'null'); rp = JSON.parse(prev.respuestas || '{}'); } catch {} return json({ ok: true, ref: prev.id, diagnostico: diagPublico(dg, rp, prev), repetido: true }, 200, cors(req)); }
     // Límite: 5 envíos por IP y hora
     const ih = await ipHash(req, env);
     const since = new Date(Date.now() - 3600e3).toISOString();
@@ -457,7 +457,7 @@ async function capPublic(req, env, p) {
     const tipo = SECTOR_TXT[sector] ? SECTOR_TXT[sector].charAt(0).toUpperCase() + SECTOR_TXT[sector].slice(1) : 'Cuestionario';
     const msg = C.mensaje || `Ha completado el cuestionario de /descubre${d.landing && d.landing !== 'principal' ? '/' + clip(d.landing, 40) : ''}.`;
     const fields = {
-      nombre: C.nombre, email: C.email, telefono: C.telefono, tipo, fecha: lbl(R, 'inicio'), lugar: lbl(R, 'ubicacion'), presupuesto: lbl(R, 'presupuesto'),
+      nombre: C.nombre, email: C.email, telefono: C.telefono, tipo, fecha: ['boda', 'evento'].includes(sector) ? fechaActo(R) || 'Sin fecha todavía' : lbl(R, 'inicio'), lugar: lbl(R, 'ubicacion'), presupuesto: lbl(R, 'presupuesto'),
       mensaje: msg, canal: C.pref_contacto, origen: 'descubre' + (d.landing ? ':' + clip(d.landing, 40) : ''), modalidad: lbl(R, 'colaboracion'),
       empresa: C.empresa, instagram: C.instagram, web_url: C.web_url, pref_contacto: C.pref_contacto, sector, landing: clip(d.landing, 40), formulario: clip(d.formulario, 40),
       respuestas: JSON.stringify(R), diagnostico: JSON.stringify(dg), puntuacion: sc.total, puntos_motivos: JSON.stringify(sc.motivos), prioridad: sc.prioridad,
@@ -515,7 +515,7 @@ async function capPublicGet(req, env, p) {
     const r = await D.prepare('SELECT id, nombre, empresa, telefono, creado, diagnostico, respuestas FROM leads WHERE diag_token=? AND IFNULL(archivado,0)=0 AND priv_estado IS NULL').bind(t).first();
     if (!r) return json({ ok: false, error: 'Este diagnóstico ya no está disponible' }, 404, cors(req));
     let dg = null, rs = {}; try { dg = JSON.parse(r.diagnostico || 'null'); rs = JSON.parse(r.respuestas || '{}'); } catch {}
-    const nom = String(r.nombre || '').split(' ')[0];
+    const nom = String(r.nombre || '').trim().split(/\s+/)[0]; dg = diagPublico(dg, rs, r);
     return json({ ok: true, ref: r.id, nombre: nom, cliente: r.empresa || lbl(rs, 'nombre_artistico') || nom, creado: r.creado, llamada: telValido(r.telefono), diagnostico: dg }, 200, { ...cors(req), 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
   }
   if (p === '/api/captacion/publico' && u.searchParams.get('tipo') === 'colaboraciones') return json({ ok: true, texto: await getColab(D) }, 200, { ...cors(req), 'cache-control': 'public, max-age=60' });
@@ -1063,11 +1063,42 @@ const OBJ_SERV = { ventas: ['contenido-redes', 'campanas'], clientes: ['contenid
 const DIF_ECO = { tiempo: 'falta de tiempo', ideas: 'falta de ideas', conocimientos: 'falta de conocimientos', equipo: 'falta de equipo profesional', resultados: 'tus redes no dan resultados', delegar: 'necesitas delegar', imagen: 'tu imagen no está al nivel que quieres' };
 const intercalar = (...ls) => { const o = []; for (let i = 0; i < 6; i++) for (const l of ls) if (l[i]) o.push(l[i]); return o; };
 
+// Nombre que se lee en el diagnóstico (se comparte por enlace y en PDF): empresa, nombre artístico o, si no hay, solo el de pila
+const nombrePublico = (r, c) => c.empresa || lbl(r, 'nombre_artistico') || String(c.nombre || '').trim().split(/\s+/)[0] || '';
+// Los diagnósticos guardados antes de este cambio empiezan el resumen con el nombre completo: se recorta al mostrarlos.
+// Solo toca ese encabezado; lo que la persona escribió en su proyecto se respeta.
+const RE_CAB = /^(.{1,160}?): (?=(?:restaurante|empresa o negocio|proyecto|marca personal|creador de contenido|agencia o productora|evento|boda)\b)/;
+function diagPublico(dg, r, c) {
+  if (!dg || typeof dg.resumen !== 'string') return dg;
+  const m = RE_CAB.exec(dg.resumen); if (!m) return dg;
+  const igual = (a, b) => !!b && a.trim().toLowerCase() === String(b).trim().toLowerCase();
+  if (igual(m[1], c.empresa) || igual(m[1], lbl(r, 'nombre_artistico'))) return dg;
+  return { ...dg, resumen: m[1].trim().split(/\s+/)[0] + dg.resumen.slice(m[1].length) };
+}
+// Fecha del acto (no la de contratación)
+const fechaActo = r => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val(r, 'fecha_concreta') || ''); return m && MESES[+m[2] - 1] ? `${+m[3]} de ${MESES[+m[2] - 1]} de ${m[1]}` : ''; };
+const sitio = r => { const u = lbl(r, 'ubicacion'); return /no lo s|en remoto/i.test(u) ? '' : u; };
+const MOMENTOS = {
+  preparativos: ['Preparativos', 'nervios, detalles y las personas que os acompañan antes de salir.'], ceremonia: ['Ceremonia', 'entrada, gestos y reacciones, sin interrumpir.'],
+  retratos: ['Retratos de pareja', 'un rato corto a solas, con la mejor luz del día.'], coctel: ['Cóctel', 'familia y amigos con naturalidad, y los grupos que nos pidáis.'],
+  banquete: ['Banquete y discursos', 'la mesa, las sorpresas y las palabras que queréis recordar.'], fiesta: ['Fiesta', 'el baile y el ambiente, sin cortar el ritmo.'], fuera: ['Preboda o postboda', 'una sesión aparte, sin prisas y en otro lugar.']
+};
+const COBERTURA_EV = {
+  corporativo: 'Ponentes, asistentes, marca y espacio, con planos útiles para prensa, LinkedIn y la próxima edición.', marca: 'Producto, público e invitados, con la marca visible sin forzarla.',
+  concierto: 'Escenario, público y ambiente, trabajando con la luz real de la sala.', deportivo: 'Acción, público y llegada, con las posiciones decididas de antemano.',
+  privado: 'Las personas y los momentos importantes, con discreción.', otro: 'Lo que pasa, quién está y cómo es el ambiente.'
+};
+const ENTREGA_EV = {
+  acto: ['Primera selección al acabar el acto.', 'Para llegar a ese plazo hay que prepararlo antes: qué imágenes son prioritarias, en qué formato y a quién se envían. El resto se entrega después, con fecha por escrito.'],
+  dia: ['Primera entrega al día siguiente.', 'Conviene cerrar antes qué piezas van primero y en qué formato. El resto se entrega después, con fecha por escrito.'],
+  semana: ['Entrega durante la semana siguiente.', 'Los plazos de cada pieza se fijan por escrito en la propuesta.'], calma: ['Entrega con calma.', 'Los plazos de cada pieza se fijan por escrito en la propuesta.']
+};
+
 function diagnosticar(r, c, C = DIAG_DEF) {
   const sector = val(r, 'sector') || 'otro';
   const obj = vals(r, 'objetivo'), dif = vals(r, 'dificultad'), colab = val(r, 'colaboracion'), pres = val(r, 'presupuesto'), rel = val(r, 'relacion');
   const esColab = rel === 'colaboracion', recurrente = esRecurrente(r);
-  const nombre = c.empresa || c.nombre || '';
+  const nombre = nombrePublico(r, c);
   const S = [], partes = [];
   const T = C.servicios || SERV_TXT, M = C.modulos, MO = C.modalidades;
   const tier = budgetTier(r);
@@ -1098,7 +1129,7 @@ function diagnosticar(r, c, C = DIAG_DEF) {
   const nec = d => (A.redes && M.necesidades_redes[d]) || (A.video && ok(M.necesidades_video[d] || '') && M.necesidades_video[d]) || (A.foto && M.necesidades_foto[d]) || M.necesidades[d];
   let necesidades = dif.map(nec).filter(Boolean), formatos = [], ideas = [], paso3 = '';
   const seed = hashStr(JSON.stringify([obj, dif, vals(r, 'servicios'), colab, r.tipo_restaurante, r.genero, r.problema]));
-  const ubic = lbl(r, 'ubicacion');
+  const ubic = sitio(r);
   const cab = t => `${nombre ? nombre + ': ' : ''}${t}`;
 
   if (sector === 'restaurante') {
@@ -1223,13 +1254,23 @@ function diagnosticar(r, c, C = DIAG_DEF) {
   } else if (sector === 'evento' || sector === 'boda') {
     const E = C[sector];
     partes.push(`${cab(SECTOR_TXT[sector])}${ubic ? ' en ' + ubic : ''}.`);
-    if (lbl(r, 'inicio')) partes.push(`Fecha: ${lbl(r, 'inicio').toLowerCase()}${val(r, 'fecha_concreta') ? ' (' + String(val(r, 'fecha_concreta')).split('-').reverse().join('/') + ')' : ''}.`);
-    const pz = E.piezas.filter(x => ok(x) && (A.rodaje || A.foto) && (RE_FOTO.test(x) ? A.foto : A.rodaje));
+    const boda = sector === 'boda', fecha = fechaActo(r), tEv = val(r, 'tipo_evento'), ent = ENTREGA_EV[val(r, 'entrega')], privado = tEv === 'privado';
+    if (lbl(r, 'tipo_evento') && tEv !== 'otro') partes.push(lbl(r, 'tipo_evento') + '.');
+    partes.push(fecha ? `Fecha ${boda ? 'de la boda' : 'del evento'}: ${fecha}.` : `Fecha ${boda ? 'de la boda' : 'del evento'}: por decidir.`);
+    if (lbl(r, 'duracion') && val(r, 'duracion') !== 'no-claro') partes.push(`Duración: ${lbl(r, 'duracion').toLowerCase()}.`);
+    S.push({ id: 'fecha', t: 'La fecha', k: 'destacado', h: fecha ? fecha.charAt(0).toUpperCase() + fecha.slice(1) + (ubic ? ' · ' + ubic : '') : 'Todavía por decidir', p: fecha ? 'Es lo primero que comprobamos. La fecha queda reservada cuando lo confirmamos por escrito.' : `Podemos orientaros ya. Avisadnos en cuanto tengáis ${boda ? 'una fecha o un par de opciones' : 'fecha'} para comprobar la disponibilidad.`.replace('orientaros', boda ? 'orientaros' : 'orientarte').replace('Avisadnos', boda ? 'Avisadnos' : 'Avísanos').replace('tengáis', boda ? 'tengáis' : 'tengas') });
+    const mom = vals(r, 'momentos').map(x => MOMENTOS[x]).filter(Boolean);
+    if (mom.length) S.push({ id: 'momentos', t: 'Los momentos que queréis cubrir', k: 'lista', items: mom.map(([t, d]) => `${t}: ${d}`) });
+    if (!boda && COBERTURA_EV[tEv] && (A.foto || A.rodaje)) S.push({ id: 'cobertura', t: 'Cómo lo cubriríamos', k: 'texto', p: COBERTURA_EV[tEv] + ({ dia: ' Para un día completo conviene cerrar un horario con los momentos clave.', varios: ' Al durar varios días, preparamos un plan de cobertura para cada jornada.' }[val(r, 'duracion')] || '') });
+    // En el cuestionario de eventos «vídeo resumen» y «clips» se eligen por separado: solo se propone lo pedido
+    const pide = vals(r, 'servicios'), sinResumen = !!tEv && pide.includes('contenido-redes') && !pide.includes('audiovisual'), sinClips = !!tEv && pide.includes('audiovisual') && !pide.includes('contenido-redes');
+    const cuadra = t => !(privado && /ponentes|entrevistas/i.test(t)) && !(sinResumen && /aftermovie|entrevistas/i.test(t)) && !(sinClips && /clips verticales/i.test(t));
+    const pz = E.piezas.filter(cuadra).filter(x => ok(x) && (A.rodaje || A.foto) && (RE_FOTO.test(x) ? A.foto : A.rodaje));
     if (pz.length) S.push({ id: 'piezas', t: 'Cobertura y piezas propuestas', k: 'lista', items: pz });
     if (!pz.length) S.push({ id: 'estrategia', t: 'Estrategia recomendada', k: 'parrafos', items: estrategias() });
     modEdicion(); modWeb();
-    ideas = ideasDe(MV); S.push({ id: 'ideas', t: 'Ideas para ' + (sector === 'boda' ? 'vuestra boda' : 'tu evento'), k: 'ideas', items: ideas });
-    if (pz.length) S.push({ id: 'plazos', t: 'Entregas', k: 'texto', p: E.plazo });
+    ideas = ideasDe(MV).filter(x => !(privado && /convocatoria|siguiente evento|pr[oó]ximo evento|prueba social/i.test(x.t + ' ' + x.d)) && cuadra(x.t + ' ' + x.d.replace(/ponentes, /i, ''))).map(x => privado ? { ...x, d: x.d.replace('Asistentes, ponentes, escenario y montaje', 'Invitados, espacio y montaje') } : x); S.push({ id: 'ideas', t: 'Ideas para ' + (sector === 'boda' ? 'vuestra boda' : 'tu evento'), k: 'ideas', items: ideas });
+    if (ent) S.push({ id: 'plazos', t: 'Entregas', k: 'destacado', h: ent[0], p: ent[1] }); else if (pz.length) S.push({ id: 'plazos', t: 'Entregas', k: 'texto', p: E.plazo });
     formatos = pz; if (pz.length) paso3 = M.pasos.evento;
   } else {
     const E = C.empresa, contenido = A.rodaje || A.foto || A.edicion;
@@ -1675,6 +1716,7 @@ function prepararVenta(l) {
   const pres = val(r, 'presupuesto'), colab = val(r, 'colaboracion'), urg = val(r, 'inicio');
   const serv = vals(r, 'servicios');
   const recurrente = esRecurrente(r);
+  const acto = ['boda', 'evento'].includes(sector), fActo = acto ? fechaActo(r) : '', dias = fActo ? Math.ceil((Date.parse(val(r, 'fecha_concreta')) - Date.now()) / 864e5) : null;
   const rel = l.relacion && RELACIONES[l.relacion] ? l.relacion : val(r, 'relacion') || 'contratacion', esColab = rel === 'colaboracion', mixta = rel === 'mixta';
   const canal = canalDe(l), conTel = telValido(l.telefono), CAN = { whatsapp: 'WhatsApp', llamada: 'llamada', email: 'correo electrónico', ninguno: 'ningún canal válido' }[canal];
   const economica = serv.includes('marcas') || recurrente;
@@ -1689,13 +1731,14 @@ function prepararVenta(l) {
   if (sector === 'restaurante') necesidad = (lbl(r, 'problema') ? 'Su reto: ' + lbl(r, 'problema').toLowerCase() + '. ' : '') + (dg.secciones && dg.secciones[0] ? dg.secciones[0].h + '.' : '');
   else if (sector === 'artista') necesidad = `${lbl(r, 'tipo_videoclip') || 'Videoclip'} para ${lbl(r, 'nombre_artistico') || 'su proyecto'}${val(r, 'fecha_lanzamiento') ? ', con lanzamiento previsto en ' + mes(val(r, 'fecha_lanzamiento')) : ''}${lbl(r, 'concepto') ? '. Idea: «' + lbl(r, 'concepto').slice(0, 160) + '»' : '. Todavía sin concepto definido'}.`;
   else if (sector === 'creador') necesidad = `${esColab ? 'Propone' : 'Necesita'}: ${(lbl(r, 'servicios') || 'sin detallar').toLowerCase()}${lbl(r, 'frecuencia_c') ? ', ' + lbl(r, 'frecuencia_c').toLowerCase() : ''}${lbl(r, 'plataforma') ? '. Publica sobre todo en ' + lbl(r, 'plataforma').replace(/\s*\(.*\)/, '') : ''}${lbl(r, 'audiencia') ? ' (' + lbl(r, 'audiencia').toLowerCase() + ' seguidores)' : ''}.`;
+  else if (acto && !lbl(r, 'objetivo')) necesidad = `${sector === 'boda' ? 'Boda' : lbl(r, 'tipo_evento') && val(r, 'tipo_evento') !== 'otro' ? 'Evento (' + lbl(r, 'tipo_evento').toLowerCase() + ')' : 'Evento'}${fActo ? ' el ' + fActo : ', todavía sin fecha'}${sitio(r) ? ' en ' + sitio(r) : ''}. ${serv.filter(x => x !== 'asesoramiento').length ? 'Pide: ' + lbl(r, 'servicios').toLowerCase() : 'No tiene claro si foto, vídeo o ambos'}${lbl(r, 'momentos') ? '. Momentos: ' + lbl(r, 'momentos').toLowerCase() : ''}${lbl(r, 'duracion') ? '. Duración: ' + lbl(r, 'duracion').toLowerCase() : ''}${lbl(r, 'entrega') ? '. Primera entrega: ' + lbl(r, 'entrega').toLowerCase() : ''}. Contratación: ${lbl(r, 'inicio').toLowerCase() || 'sin indicar'}.`;
   else necesidad = [lbl(r, 'objetivo') ? 'Quiere ' + lbl(r, 'objetivo').toLowerCase() : '', lbl(r, 'dificultad') ? 'le frena: ' + lbl(r, 'dificultad').toLowerCase() : ''].filter(Boolean).join('; ') + '.';
   if (!necesidad || necesidad === '.') necesidad = dg.resumen || 'Sin detalle: conviene preguntarlo en el primer contacto.';
 
   // Presupuesto declarado
   const enviado = l.presupuesto_enviado || null;
   const presupuesto = esColab ? { declarado: 'No aplica: colaboración creativa sin remuneración', tipo: 'No computa como facturación potencial', estimado: null, manual: false, enviado, nota: economica ? 'Menciona ' + (serv.includes('marcas') ? 'campañas con marcas' : 'una necesidad recurrente') + ': según tu política, esa parte se valora con una propuesta económica personalizada. Si la aceptáis así, cambia la modalidad a mixta o contratación.' : '' }
-    : { declarado: PRESU_L[pres] || lbl(r, 'presupuesto') || l.presupuesto || 'Sin indicar', tipo: (mixta ? 'Solo la parte contratada · ' : '') + (recurrente ? 'recurrente (importe mensual)' : colab === 'puntual' || val(r, 'frecuencia_c') === 'puntual' ? 'proyecto puntual' : lbl(r, 'colaboracion').toLowerCase() || lbl(r, 'frecuencia_c').toLowerCase() || 'sin definir'), estimado: l.valor_estimado ?? null, manual: !!l.valor_manual, enviado, nota: pres === 'asesoramiento' ? 'Pide orientación sobre cuánto invertir: llévale dos opciones cerradas.' : ['menos-500', '500-1000'].includes(pres) ? 'Presupuesto ajustado: prioriza una pieza principal bien hecha antes que muchas piezas.' : '' };
+    : { declarado: PRESU_L[pres] || lbl(r, 'presupuesto') || l.presupuesto || 'Sin indicar', tipo: (mixta ? 'Solo la parte contratada · ' : '') + (recurrente ? 'recurrente (importe mensual)' : colab === 'puntual' || val(r, 'frecuencia_c') === 'puntual' || (acto && !colab) ? 'proyecto puntual' : lbl(r, 'colaboracion').toLowerCase() || lbl(r, 'frecuencia_c').toLowerCase() || 'sin definir'), estimado: l.valor_estimado ?? null, manual: !!l.valor_manual, enviado, nota: pres === 'asesoramiento' ? 'Pide orientación sobre cuánto invertir: llévale dos opciones cerradas.' : ['menos-500', '500-1000'].includes(pres) ? 'Presupuesto ajustado: prioriza una pieza principal bien hecha antes que muchas piezas.' : '' };
 
   // Estrategia de venta
   const est = [], pt = l.puntuacion || 0;
@@ -1714,7 +1757,9 @@ function prepararVenta(l) {
     if (recurrente) est.push('Vende un plan mensual con entregas fijas, calendario cerrado y una revisión cada mes.');
     else if (colab === 'puntual' || val(r, 'frecuencia_c') === 'puntual' || ['artista', 'boda', 'evento'].includes(sector)) est.push('Plantea un proyecto cerrado con entregables claros y fecha de entrega por escrito.');
     else est.push('Todavía no sabe qué tipo de servicio quiere: enséñale la diferencia entre un proyecto puntual y un servicio mensual.');
-    if (urg === 'ya' || urg === '2-semanas') est.push('Tiene prisa: lleva fechas disponibles concretas al primer contacto.');
+    if (fActo) est.push(`Antes de escribirle, comprueba si tienes libre el ${fActo}${dias != null && dias >= 0 && dias <= 45 ? ` (quedan ${dias} días)` : ''}.`);
+    if (acto && (urg === 'ya' || urg === '2-semanas')) est.push('Quiere cerrar pronto la contratación: lleva la propuesta preparada al primer contacto.');
+    else if (urg === 'ya' || urg === '2-semanas') est.push('Tiene prisa: lleva fechas disponibles concretas al primer contacto.');
     if (urg === 'valorando' || urg === '3-meses') est.push('No tiene prisa: céntrate en que recuerde tu propuesta (diagnóstico, casos reales) y agenda un seguimiento.');
     est.push('Presenta la propuesta en dos opciones (A y B) con tu plantilla de presupuestos, y la recomendada marcada.');
   }
@@ -1749,7 +1794,7 @@ function prepararVenta(l) {
   if (sector === 'restaurante') pq.push('¿Qué platos o días queréis potenciar primero?', '¿Quién se encarga hoy de las redes y cuánto tiempo le dedica?', '¿Cómo reserva la gente ahora (teléfono, web, plataformas)?');
   else if (sector === 'artista') pq.push('¿Cuál es la fecha de lanzamiento cerrada y qué plataformas usaréis?', '¿Tienes referencias visuales de videoclips que te gusten?', '¿Quién decide: tú, tu equipo o el sello?', ...(esColab ? ['¿Qué aporta cada parte en la colaboración (localización, equipo, difusión, costes)?'] : []));
   else if (sector === 'creador') pq.push('¿Qué tipo de pieza te da mejores resultados ahora mismo?', serv.length && serv.every(x => x === 'foto') ? '¿Para qué vas a usar las fotos (perfil, portadas, marcas, prensa)?' : '¿Cuántas horas a la semana dedicas hoy a crear contenido?', esColab ? '¿Qué aportarías en la colaboración (visibilidad, contenido para nuestro portfolio, condiciones)?' : '¿Tienes campañas con marcas cerradas en los próximos meses?');
-  else if (sector === 'boda' || sector === 'evento') pq.push('¿Fecha, lugar y horario aproximado?', '¿Qué momentos no pueden faltar?', '¿Para cuándo necesitáis las primeras piezas?');
+  else if (sector === 'boda' || sector === 'evento') pq.push(fActo && sitio(r) ? '¿Horario aproximado y lugares exactos?' : fActo ? '¿Lugar y horario aproximado?' : '¿Qué fechas estáis barajando?', lbl(r, 'momentos') ? '¿Hay algún momento o sorpresa que debamos saber?' : '¿Qué momentos no pueden faltar?', ['acto', 'dia'].includes(val(r, 'entrega')) ? '¿Quién recibe la primera entrega y en qué formato?' : '¿Para cuándo necesitáis las primeras piezas?');
   else pq.push('¿Qué ha funcionado y qué no en vuestro contenido hasta ahora?', '¿Dónde se va a usar el material (web, redes, anuncios, ventas)?', '¿Quién aprueba la propuesta y en qué plazo?');
   if (!val(r, 'inicio') && !val(r, 'fecha_rodaje')) pq.push('¿Para cuándo lo necesitas?');
   if (esColab) pq.push('¿Dónde y cómo se publicaría el resultado, y quién podría usarlo?');
@@ -1760,11 +1805,11 @@ function prepararVenta(l) {
   // Se personalizan con el servicio, el sector y la modalidad, y se cierran según el canal que tenemos
   const pedidos = serv.filter(x => SERV_MSG[x]), art = lbl(r, 'nombre_artistico');
   const tv = vals(r, 'tipo_videoclip').map(t => VIDEOCLIP_TIPO[t]).filter(Boolean);
-  let encargo = sector === 'artista' && tv.length ? 'el proyecto musical (' + tv.slice(0, 2).join(' y ').toLowerCase() + ')' : pedidos.length ? pedidos.slice(0, 2).map(x => SERV_MSG[x]).join(' y ') : 'tu proyecto';
+  let encargo = sector === 'artista' && tv.length ? 'el proyecto musical (' + tv.slice(0, 2).join(' y ').toLowerCase() + ')' : pedidos.length ? pedidos.slice(0, 2).map(x => (acto && { foto: 'las fotos', audiovisual: 'el vídeo', 'contenido-redes': 'los clips para redes' }[x]) || SERV_MSG[x]).join(' y ') : 'tu proyecto';
   const para = l.empresa ? ' para ' + l.empresa : art ? ' para ' + art : { restaurante: ' para vuestro restaurante', boda: ' de vuestra boda', evento: ' de tu evento', creador: ' para tu canal', 'marca-personal': ' para tu marca personal' }[sector] || '';
   if (encargo === 'tu proyecto' && !l.empresa && !art) encargo = { restaurante: 'vuestro restaurante', boda: 'vuestra boda', evento: 'tu evento' }[sector] || encargo;
   const asunto0 = encargo.startsWith('tu ') || encargo.startsWith('vuestr') ? encargo : encargo + para;
-  const contexto = sector === 'restaurante' && lbl(r, 'problema') ? ` He visto que vuestro reto es ${lbl(r, 'problema').toLowerCase()}.` : sector === 'artista' && val(r, 'fecha_lanzamiento') ? ` He visto que el lanzamiento está previsto para ${mes(val(r, 'fecha_lanzamiento'))}.` : lbl(r, 'objetivo') ? ` He visto que buscas ${lbl(r, 'objetivo').toLowerCase()}.` : '';
+  const contexto = fActo ? (sector === 'boda' ? ` He visto que la boda es el ${fActo}.` : ` He visto que el evento es el ${fActo}.`) : sector === 'restaurante' && lbl(r, 'problema') ? ` He visto que vuestro reto es ${lbl(r, 'problema').toLowerCase()}.` : sector === 'artista' && val(r, 'fecha_lanzamiento') ? ` He visto que el lanzamiento está previsto para ${mes(val(r, 'fecha_lanzamiento'))}.` : lbl(r, 'objetivo') ? ` He visto que buscas ${lbl(r, 'objetivo').toLowerCase()}.` : '';
   const mod = mixta ? ' Como planteas una modalidad mixta, me gustaría separar contigo qué parte sería contratada y cuál en colaboración.' : recurrente ? ' Como lo planteas de forma continuada, me gustaría enseñarte cómo organizaría cada mes.' : colab === 'puntual' || val(r, 'frecuencia_c') === 'puntual' ? ' Al ser un proyecto puntual, podemos cerrarlo con fechas y entregables claros.' : '';
   const pronto = urg === 'ya' || urg === '2-semanas' ? 'esta semana' : 'en los próximos días';
   const cierre = { whatsapp: `¿Te viene bien que hablemos 20 minutos ${pronto}?`, llamada: `¿A qué hora te viene bien que te llame ${pronto}? Son 20 minutos.`, email: `Si te parece, respóndeme a este correo con un par de huecos ${pronto} y te envío el enlace para una videollamada de 20 minutos.`, ninguno: '' }[canal];

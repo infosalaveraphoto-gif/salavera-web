@@ -8,15 +8,23 @@
   const PASS = 'prueba-123';
   const DBNAME = 'slvr-previsualizacion', STORE = 'db', KEY = 'sqlite';
   const realFetch = window.fetch.bind(window);
-  let ready = null, worker = null, sq = null, saveT = null;
+  let ready = null, worker = null, sq = null;
 
   const idb = () => new Promise((res, rej) => {
     const r = indexedDB.open(DBNAME, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
-  const load = async () => { try { const d = await idb(); return await new Promise(res => { const g = d.transaction(STORE).objectStore(STORE).get(KEY); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); }); } catch (e) { return null; } };
-  const save = () => { clearTimeout(saveT); saveT = setTimeout(async () => { try { const d = await idb(); d.transaction(STORE, 'readwrite').objectStore(STORE).put(sq.export(), KEY); } catch (e) { console.warn('No se pudo guardar la base local', e); } }, 150); };
+  // Guardado: la escritura solo se da por buena cuando IndexedDB confirma la transacción. Un número de versión y un
+  // candado entre pestañas evitan que una pestaña con datos antiguos pise lo que ha guardado otra.
+  const VKEY = 'version';
+  let SQL = null, version = 0;
+  const leer = async () => { const d = await idb(); try { return await new Promise((res, rej) => { const s = d.transaction(STORE).objectStore(STORE), a = s.get(KEY), b = s.get(VKEY); a.transaction.oncomplete = () => res({ bytes: a.result || null, v: b.result || 0 }); a.transaction.onerror = a.transaction.onabort = () => rej(a.transaction.error); }); } finally { d.close(); } };
+  const leerVersion = async () => { const d = await idb(); try { return await new Promise((res, rej) => { const g = d.transaction(STORE).objectStore(STORE).get(VKEY); g.onsuccess = () => res(g.result || 0); g.onerror = () => rej(g.error); }); } finally { d.close(); } };
+  const save = async () => { const d = await idb(), v = version + 1; try { await new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'), s = t.objectStore(STORE); s.put(sq.export(), KEY); s.put(v, VKEY); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error || new Error('Guardado interrumpido')); }); version = v; } finally { d.close(); } };
+  const recargar = async () => { const { bytes, v } = await leer(); if (sq) sq.close(); sq = bytes ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database(); version = v; };
+  let cola = Promise.resolve();
+  const turno = fn => { if (navigator.locks) return navigator.locks.request('slvr-previsualizacion', fn); const p = cola.then(fn, fn); cola = p.catch(() => {}); return p; };
 
   const rows = (sql, a) => { const st = sq.prepare(sql); try { st.bind(a); const out = []; while (st.step()) out.push(st.getAsObject()); return out; } finally { st.free(); } };
   const stmt = (sql, a = []) => ({
@@ -30,9 +38,8 @@
   function boot() {
     if (!ready) ready = (async () => {
       await new Promise((res, rej) => { if (window.initSqlJs) return res(); const s = document.createElement('script'); s.src = '/assets/preview/sql-wasm.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-      const SQL = await window.initSqlJs({ locateFile: f => '/assets/preview/' + f });
-      const bytes = await load();
-      sq = bytes ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
+      SQL = await window.initSqlJs({ locateFile: f => '/assets/preview/' + f });
+      await recargar();
       worker = (await import('/assets/preview/worker.mjs')).default;
     })();
     return ready;
@@ -47,16 +54,25 @@
     h.set('origin', 'https://danielsalavera.com');
     h.set('cf-connecting-ip', 'prev-' + Math.random().toString(36).slice(2)); // sin límite por IP en pruebas locales
     const body = ['GET', 'HEAD'].includes(req0.method) ? undefined : await req0.arrayBuffer();
+    return turno(async () => {
+    if (await leerVersion() !== version) await recargar();
     const res = await worker.fetch(new Request('https://api.local' + url.slice(API.length), { method: req0.method, headers: h, body }), env);
-    if (req0.method !== 'GET') save();
+    if (req0.method !== 'GET') {
+      try { await save(); } catch (e) {
+        // Sin guardar no hay éxito: se deshace en memoria y se avisa, para que la página no muestre el agradecimiento
+        console.error('No se pudo guardar la base local', e); await recargar().catch(() => {});
+        return new Response(JSON.stringify({ ok: false, error: 'No se ha podido guardar en este navegador. Inténtalo de nuevo.' }), { status: 507, headers: { 'content-type': 'application/json' } });
+      }
+    }
     const out = new Headers(res.headers); out.set('access-control-allow-origin', location.origin);
     return new Response(await res.arrayBuffer(), { status: res.status, headers: out });
+    });
   };
   if (navigator.sendBeacon) { const sb = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = (u, d) => { if (String(u).startsWith(API)) { window.fetch(u, { method: 'POST', body: d, headers: { 'content-type': 'application/json' } }); return true; } return sb(u, d); }; }
 
   window.SLVR_LOCALPREV = {
     password: PASS,
-    async reset() { try { const d = await idb(); await new Promise(r => { const t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(KEY); t.oncomplete = r; }); } catch (e) {} for (const k of Object.keys(localStorage)) if (k.startsWith('slvr_')) localStorage.removeItem(k); sessionStorage.clear(); location.reload(); }
+    async reset() { try { const d = await idb(); await new Promise(r => { const t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(KEY); t.objectStore(STORE).put(Date.now(), VKEY); t.oncomplete = r; }); } catch (e) {} for (const k of Object.keys(localStorage)) if (k.startsWith('slvr_')) localStorage.removeItem(k); sessionStorage.clear(); location.reload(); }
   };
 
   // Aviso fijo y discreto: deja claro que es una copia local de pruebas.

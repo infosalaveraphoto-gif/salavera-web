@@ -214,7 +214,7 @@ export default {
 // actividad, reuniones, eventos de embudo y configuración. Reutiliza la tabla `leads`
 // (la misma de Contactos) para no duplicar contactos.
 
-const CAP_VERSION = 5;
+const CAP_VERSION = 6;
 const ETAPAS = ['nuevo', 'pendiente', 'contactado', 'reunion_agendada', 'reunion_realizada', 'presupuesto_enviado', 'negociacion', 'ganado', 'perdido', 'seguimiento'];
 const ETAPA_A_ESTADO = { nuevo: 'nuevo', pendiente: 'nuevo', contactado: 'contactado', reunion_agendada: 'contactado', reunion_realizada: 'contactado', seguimiento: 'contactado', presupuesto_enviado: 'presupuesto', negociacion: 'presupuesto', ganado: 'cerrado', perdido: 'descartado' };
 const ESTADO_A_ETAPA = { nuevo: 'nuevo', contactado: 'contactado', presupuesto: 'presupuesto_enviado', cerrado: 'ganado', descartado: 'perdido' };
@@ -227,7 +227,8 @@ const LEAD_COLS = [
   ['ip_hash', 'TEXT'], ['idem', 'TEXT'], ['idem_prev', 'TEXT'], ['proximo_seguimiento', 'TEXT'], ['motivo_perdida', 'TEXT'],
   ['archivado', 'INTEGER DEFAULT 0'], ['es_cliente', 'INTEGER DEFAULT 0'], ['cliente_desde', 'TEXT'], ['valor_estimado', 'REAL'], ['diag_token', 'TEXT'],
   ['relacion', 'TEXT'], ['valor_manual', 'INTEGER DEFAULT 0'],
-  ['priv_estado', 'TEXT'], ['priv_motivo', 'TEXT'], ['priv_desde', 'TEXT'], ['bloqueo_revision', 'TEXT'], ['consent_com_baja', 'TEXT']
+  ['priv_estado', 'TEXT'], ['priv_motivo', 'TEXT'], ['priv_desde', 'TEXT'], ['bloqueo_revision', 'TEXT'], ['consent_com_baja', 'TEXT'],
+  ['papelera', 'TEXT'], ['clase', 'TEXT']
 ];
 const CAP_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS cap_meta (k TEXT PRIMARY KEY, v TEXT)`,
@@ -524,7 +525,7 @@ async function capPublicGet(req, env, p) {
 
 // Rutas privadas (ya autenticadas). Devuelve Response o null.
 async function capPrivate(req, env, p, url) {
-  { const pr = await privRutas(req, env, p, url); if (pr) return pr; }
+  { const pr = await privRutas(req, env, p, url) || await gestionRutas(req, env, p); if (pr) return pr; }
   if (typeof capPrivate2 === 'function') { const x = await capPrivate2(req, env, p, url); if (x) return x; }
   const isCap = p.startsWith('/api/captacion/admin') || p.startsWith('/api/reuniones') || /^\/api\/leads\/\d+(\/actividad)?$/.test(p) && req.method !== 'PATCH';
   if (!isCap) return null;
@@ -562,7 +563,7 @@ async function capPrivate(req, env, p, url) {
 
   // Reuniones
   if (p === '/api/reuniones' && req.method === 'GET') {
-    const { results } = await D.prepare('SELECT r.*, l.nombre, l.empresa, l.telefono, l.email FROM cap_reuniones r LEFT JOIN leads l ON l.id=r.lead_id WHERE l.priv_estado IS NULL ORDER BY IFNULL(r.inicio, r.creado) ASC LIMIT 1000').all();
+    const { results } = await D.prepare('SELECT r.*, l.nombre, l.empresa, l.telefono, l.email FROM cap_reuniones r LEFT JOIN leads l ON l.id=r.lead_id WHERE l.priv_estado IS NULL AND l.papelera IS NULL ORDER BY IFNULL(r.inicio, r.creado) ASC LIMIT 1000').all();
     return json({ ok: true, reuniones: results }, 200, cors(req));
   }
   if (p === '/api/reuniones' && req.method === 'POST') {
@@ -577,8 +578,22 @@ async function capPrivate(req, env, p, url) {
     await logAct(D, +d.lead_id, 'reunion', `Reunión agendada para el ${new Date(d.inicio).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full', timeStyle: 'short' })}${d.formato ? ' (' + clip(d.formato, 40) + ')' : ''}.`);
     return json({ ok: true, id: r.meta.last_row_id }, 200, cors(req));
   }
+  if ((m = p.match(/^\/api\/reuniones\/(\d+)$/)) && req.method === 'DELETE') {
+    const r = await D.prepare('SELECT lead_id FROM cap_reuniones WHERE id=?').bind(+m[1]).first(); if (!r) return json({ ok: false, error: 'Ya no existe' }, 404, cors(req));
+    { const g = await privGuard(D, r.lead_id); if (g) return json({ ok: false, error: g }, 423, cors(req)); }
+    await D.prepare('DELETE FROM cap_reuniones WHERE id=?').bind(+m[1]).run(); await logAct(D, r.lead_id, 'reunion', 'Reunión eliminada del calendario.');
+    return json({ ok: true }, 200, cors(req));
+  }
   if ((m = p.match(/^\/api\/reuniones\/(\d+)$/)) && req.method === 'PATCH') {
     let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
+    if (d.inicio !== undefined) { // cambiar fecha, formato o duración
+      const r = await D.prepare('SELECT * FROM cap_reuniones WHERE id=?').bind(+m[1]).first(); if (!r) return json({ ok: false, error: 'Ya no existe' }, 404, cors(req));
+      { const g = await privGuard(D, r.lead_id); if (g) return json({ ok: false, error: g }, 423, cors(req)); }
+      if (!d.inicio || isNaN(Date.parse(d.inicio))) return json({ ok: false, error: 'Indica la fecha y la hora' }, 400, cors(req));
+      await D.prepare("UPDATE cap_reuniones SET inicio=?, formato=?, duracion=?, estado='agendada', actualizado=? WHERE id=?").bind(new Date(d.inicio).toISOString(), clip(d.formato, 40) || r.formato, Math.min(480, Math.max(10, +d.duracion || r.duracion || 30)), now, r.id).run();
+      await logAct(D, r.lead_id, 'reunion', `Reunión cambiada al ${new Date(d.inicio).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full', timeStyle: 'short' })}.`);
+      return json({ ok: true }, 200, cors(req));
+    }
     const est = ['solicitada', 'agendada', 'realizada', 'cancelada', 'atendida'];
     if (!est.includes(d.estado)) return json({ ok: false }, 400, cors(req));
     const reu = await D.prepare('SELECT lead_id FROM cap_reuniones WHERE id=?').bind(+m[1]).first();
@@ -599,7 +614,7 @@ async function capPrivate(req, env, p, url) {
     const pasos = (await bindL(D.prepare(`SELECT paso, COUNT(DISTINCT sesion) n FROM cap_eventos WHERE evento='QuizProgress' AND creado>=? AND creado<?${fl} GROUP BY paso`), desde, hasta).all()).results;
     const porLanding = (await D.prepare(`SELECT landing, evento, COUNT(DISTINCT sesion) n FROM cap_eventos WHERE creado>=? AND creado<? AND evento IN ('PageView','QuizStart','Lead') GROUP BY landing, evento`).bind(desde, hasta).all()).results;
     const porFuente = (await bindL(D.prepare(`SELECT IFNULL(NULLIF(utm_source,''),'directo') fuente, IFNULL(utm_campaign,'') campana, COUNT(DISTINCT sesion) n, SUM(evento='Lead') leads FROM cap_eventos WHERE creado>=? AND creado<?${fl} AND evento IN ('PageView','Lead') GROUP BY fuente, campana ORDER BY n DESC LIMIT 30`), desde, hasta).all()).results;
-    const leads = (await bindL(D.prepare(`SELECT id, creado, etapa, estado, puntuacion, prioridad, sector, landing, valor_estimado, es_cliente, relacion FROM leads WHERE priv_estado IS NULL AND origen LIKE 'descubre%' AND creado>=? AND creado<?${fl}`), desde, hasta).all()).results;
+    const leads = (await bindL(D.prepare(`SELECT id, creado, etapa, estado, puntuacion, prioridad, sector, landing, valor_estimado, es_cliente, relacion FROM leads WHERE priv_estado IS NULL AND papelera IS NULL AND clase IS NULL AND origen LIKE 'descubre%' AND creado>=? AND creado<?${fl}`), desde, hasta).all()).results;
     const ids = leads.map(l => l.id);
     let pres = [], facs = [], reus = [];
     if (ids.length) {
@@ -678,8 +693,11 @@ async function capPatchLead(req, env, id) {
     if (d.valor_estimado === null || d.valor_estimado === '') { sets.valor_estimado = RANGO_VALOR[val(resp, 'presupuesto')] || null; sets.valor_manual = 0; }
     else { const n = Math.round(+d.valor_estimado * 100) / 100; if (!(n >= 0 && n <= 1e7)) return json({ ok: false, error: 'Escribe un importe válido' }, 400, cors(req)); sets.valor_estimado = n; sets.valor_manual = 1; }
   }
+  if (cur.papelera) return json({ ok: false, error: 'Está en la papelera: recupéralo antes de cambiarlo.' }, 409, cors(req));
   if (d.archivado !== undefined) sets.archivado = d.archivado ? 1 : 0;
-  for (const k of ['nombre', 'empresa', 'email', 'telefono', 'instagram', 'web_url']) if (d[k] !== undefined) sets[k] = clip(d[k], k === 'web_url' ? 200 : 160);
+  for (const k of ['nombre', 'empresa', 'email', 'telefono', 'instagram', 'web_url', 'tipo', 'fecha', 'lugar', 'presupuesto']) if (d[k] !== undefined) sets[k] = clip(d[k], k === 'web_url' ? 200 : 160);
+  if (sets.email && sets.email !== cur.email && !okEmail(sets.email)) return json({ ok: false, error: 'Revisa el email' }, 400, cors(req));
+  if (sets.web_url && !/^https?:\/\//.test(sets.web_url)) sets.web_url = 'https://' + sets.web_url;
   if (sets.email !== undefined && esPrueba(sets) && !esPrueba(cur)) return json({ ok: false, error: 'Ese correo es de un dominio reservado para pruebas. Un contacto real no se puede convertir en uno de prueba.' }, 400, cors(req));
   if (d.es_cliente !== undefined) {
     sets.es_cliente = d.es_cliente ? 1 : 0;
@@ -690,7 +708,7 @@ async function capPatchLead(req, env, id) {
   if (!keys.length) return json({ ok: false }, 400, cors(req));
   for (const k of keys) if (String(cur[k] ?? '') !== String(sets[k] ?? '') && k !== 'notas') hist.push([k, cur[k], sets[k]]);
   await D.prepare(`UPDATE leads SET ${keys.map(k => k + '=?').join(',')}, actualizado=? WHERE id=?`).bind(...keys.map(k => sets[k]), now, id).run();
-  const NAME = { relacion: 'Modalidad', valor_estimado: 'Valor estimado (€)', etapa: 'Etapa', estado: 'Estado', proximo_seguimiento: 'Próximo seguimiento', motivo_perdida: 'Motivo de pérdida', archivado: 'Archivado', es_cliente: 'Cliente', nombre: 'Nombre', empresa: 'Empresa', email: 'Email', telefono: 'Teléfono', instagram: 'Instagram', web_url: 'Web', cliente_desde: 'Cliente desde' };
+  const NAME = { relacion: 'Modalidad', valor_estimado: 'Valor estimado (€)', etapa: 'Etapa', estado: 'Estado', proximo_seguimiento: 'Próximo seguimiento', motivo_perdida: 'Motivo de pérdida', archivado: 'Archivado', es_cliente: 'Cliente', nombre: 'Nombre', empresa: 'Empresa', email: 'Email', telefono: 'Teléfono', instagram: 'Instagram', web_url: 'Web', tipo: 'Tipo de proyecto', fecha: 'Fecha del proyecto', lugar: 'Lugar', presupuesto: 'Presupuesto que indica', cliente_desde: 'Cliente desde' };
   const shown = hist.filter(([k]) => !(k === 'estado' && sets.etapa !== undefined) && k !== 'cliente_desde' && !['valor_manual', 'puntuacion', 'prioridad', 'puntos_motivos'].includes(k));
   if (shown.length) await logAct(D, id, 'cambio', shown.map(([k, a, b]) => `${NAME[k] || k}: ${k === 'relacion' ? RELACIONES[a] || '—' : a ?? '—'} → ${k === 'relacion' ? RELACIONES[b] : b ?? '—'}`).join(' · '));
   return json({ ok: true, valor_estimado: sets.valor_estimado !== undefined ? sets.valor_estimado : cur.valor_estimado, valor_manual: sets.valor_manual ?? cur.valor_manual ?? 0, etapa: sets.etapa ?? cur.etapa, estado: sets.estado ?? cur.estado }, 200, cors(req));
@@ -1328,7 +1346,7 @@ function validarDoc(tipo, c) {
 
 // ---------- Métricas por campaña / creatividad ----------
 async function metricas(D, where, args) {
-  const leads = (await D.prepare(`SELECT id, puntuacion, etapa, es_cliente, relacion FROM leads WHERE IFNULL(archivado,0)=0 AND priv_estado IS NULL AND ${where}`).bind(...args).all()).results;
+  const leads = (await D.prepare(`SELECT id, puntuacion, etapa, es_cliente, relacion FROM leads WHERE IFNULL(archivado,0)=0 AND clase IS NULL AND priv_estado IS NULL AND ${where}`).bind(...args).all()).results;
   const ids = leads.map(l => l.id);
   let reuniones = 0, fact = 0;
   if (ids.length) {
@@ -1559,11 +1577,11 @@ async function capPrivate2(req, env, p, url) {
     const ph = ABIERTAS.map(() => '?').join(',');
     const pend = (await D.prepare(`SELECT ${L} FROM leads l WHERE IFNULL(archivado,0)=0 AND priv_estado IS NULL AND ${NC} AND IFNULL(etapa,'nuevo') IN ('nuevo','pendiente') ORDER BY puntuacion DESC, creado ASC LIMIT 100`).all()).results;
     const sinResp = (await D.prepare(`SELECT ${L}, (SELECT MAX(creado) FROM cap_actividad a WHERE a.lead_id=l.id) ult FROM leads l WHERE IFNULL(archivado,0)=0 AND priv_estado IS NULL AND ${NC} AND etapa IN ('contactado','seguimiento') AND COALESCE((SELECT MAX(creado) FROM cap_actividad a WHERE a.lead_id=l.id), l.actualizado, l.creado) < ? ORDER BY ult ASC LIMIT 100`).bind(hace(cfg.sin_respuesta_dias)).all()).results;
-    const pres = (await D.prepare(`SELECT p.id, p.num, p.titulo, p.total, p.actualizado, p.creado, p.lead_id, l.nombre, l.empresa, l.telefono FROM presupuestos p LEFT JOIN leads l ON l.id=p.lead_id WHERE l.priv_estado IS NULL AND p.estado='enviado' AND COALESCE(p.actualizado,p.creado) < ? ORDER BY COALESCE(p.actualizado,p.creado) ASC LIMIT 100`).bind(hace(cfg.presupuesto_dias)).all()).results;
-    const reu = (await D.prepare(`SELECT r.id, r.inicio, r.formato, r.lead_id, l.nombre, l.empresa FROM cap_reuniones r LEFT JOIN leads l ON l.id=r.lead_id WHERE l.priv_estado IS NULL AND r.estado='agendada' AND r.inicio >= ? AND r.inicio < ? ORDER BY r.inicio ASC`).bind(new Date(Date.now() - 2 * 3600e3).toISOString(), new Date(Date.now() + 7 * 864e5).toISOString()).all()).results;
+    const pres = (await D.prepare(`SELECT p.id, p.num, p.titulo, p.total, p.actualizado, p.creado, p.lead_id, l.nombre, l.empresa, l.telefono FROM presupuestos p LEFT JOIN leads l ON l.id=p.lead_id WHERE l.priv_estado IS NULL AND l.papelera IS NULL AND p.estado='enviado' AND COALESCE(p.actualizado,p.creado) < ? ORDER BY COALESCE(p.actualizado,p.creado) ASC LIMIT 100`).bind(hace(cfg.presupuesto_dias)).all()).results;
+    const reu = (await D.prepare(`SELECT r.id, r.inicio, r.formato, r.lead_id, l.nombre, l.empresa FROM cap_reuniones r LEFT JOIN leads l ON l.id=r.lead_id WHERE l.priv_estado IS NULL AND l.papelera IS NULL AND r.estado='agendada' AND r.inicio >= ? AND r.inicio < ? ORDER BY r.inicio ASC`).bind(new Date(Date.now() - 2 * 3600e3).toISOString(), new Date(Date.now() + 7 * 864e5).toISOString()).all()).results;
     const est = (await D.prepare(`SELECT ${L} FROM leads l WHERE IFNULL(archivado,0)=0 AND priv_estado IS NULL AND IFNULL(etapa,'nuevo') IN (${ph}) AND IFNULL(etapa,'nuevo') NOT IN ('nuevo','pendiente') AND ${NC} AND COALESCE(l.actualizado,l.creado) < ? ORDER BY COALESCE(l.actualizado,l.creado) ASC LIMIT 100`).bind(...ABIERTAS, hace(cfg.estancada_dias)).all()).results;
     const colabs = (await D.prepare(`SELECT ${L} FROM leads l WHERE IFNULL(archivado,0)=0 AND priv_estado IS NULL AND l.relacion='colaboracion' AND IFNULL(etapa,'nuevo') IN (${ph}) ORDER BY creado ASC LIMIT 100`).bind(...ABIERTAS).all()).results;
-    const tareas = (await D.prepare(`SELECT t.*, l.nombre, l.empresa, l.telefono FROM cap_tareas t LEFT JOIN leads l ON l.id=t.lead_id WHERE l.priv_estado IS NULL AND t.estado='pendiente' ORDER BY (t.vence IS NULL), t.vence ASC LIMIT 300`).all()).results;
+    const tareas = (await D.prepare(`SELECT t.*, l.nombre, l.empresa, l.telefono FROM cap_tareas t LEFT JOIN leads l ON l.id=t.lead_id WHERE l.priv_estado IS NULL AND l.papelera IS NULL AND t.estado='pendiente' ORDER BY (t.vence IS NULL), t.vence ASC LIMIT 300`).all()).results;
     const segs = (await D.prepare(`SELECT ${L} FROM leads l WHERE IFNULL(archivado,0)=0 AND priv_estado IS NULL AND proximo_seguimiento IS NOT NULL AND proximo_seguimiento<>'' AND substr(proximo_seguimiento,1,10) <= ? AND IFNULL(etapa,'nuevo') IN (${ph}) ORDER BY proximo_seguimiento ASC`).bind(hoy, ...ABIERTAS).all()).results;
     const dia = t => (t.vence || '').slice(0, 10);
     return ok({ hoy, cfg, pendientes: pend, sin_respuesta: sinResp, presupuestos: pres, reuniones: reu, estancadas: est, colaboraciones: colabs,
@@ -1840,7 +1858,7 @@ function presAceptado(p) { let f = null; try { f = (JSON.parse(p.datos || '{}') 
 const hoyMadrid = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 function eliminable(l, docs) {
   if (l.priv_estado === 'bloqueado' && l.bloqueo_revision && l.bloqueo_revision > hoyMadrid()) return { ok: false, error: `Está bloqueado hasta su revisión (${l.bloqueo_revision.split('-').reverse().join('/')}). Hasta entonces no se puede eliminar.` };
-  if (!docs.conservar.length) return l.priv_estado === 'bloqueado' ? { ok: true } : esPrueba(l) ? { ok: true, directo: true } : { ok: false, error: 'Primero hay que bloquearlo con una fecha de revisión. Solo los contactos de prueba se pueden eliminar sin bloqueo previo.' };
+  if (!docs.conservar.length) return l.priv_estado === 'bloqueado' ? { ok: true } : esPrueba(l) ? { ok: true, directo: 'contacto de prueba' } : l.papelera && CLASE_BORRABLE.includes(l.clase) ? { ok: true, directo: { prueba: 'contacto de prueba', spam: 'spam', duplicado: 'duplicado' }[l.clase] } : { ok: false, error: 'Primero hay que bloquearlo con una fecha de revisión. Sin bloqueo previo solo se eliminan las pruebas, el spam y los duplicados que estén en la papelera.' };
   if (l.priv_estado === 'bloqueado' && l.bloqueo_revision && l.bloqueo_revision <= hoyMadrid()) return { ok: true, vencido: true };
   return { ok: false, error: `No se puede eliminar: hay documentación que puede ser obligatorio conservar (${docs.conservar.join(', ')}). Bloquea el contacto con una fecha de revisión.` };
 }
@@ -1947,7 +1965,7 @@ async function privRutas(req, env, p, url) {
   }
   if (act === 'archivar') {
     if (l.priv_estado) return bad('El contacto está ' + l.priv_estado + ': levanta antes esa medida', 409);
-    await D.prepare('UPDATE leads SET archivado=?, actualizado=? WHERE id=?').bind(d.activo ? 1 : 0, now, id).run();
+    await D.prepare('UPDATE leads SET archivado=?, papelera=CASE WHEN ?=1 THEN papelera ELSE NULL END, clase=CASE WHEN ?=1 OR papelera IS NULL THEN clase ELSE NULL END, actualizado=? WHERE id=?').bind(d.activo ? 1 : 0, d.activo ? 1 : 0, d.activo ? 1 : 0, now, id).run();
     await privReg(D, id, 'archivo', d.activo ? 'Contacto archivado.' : 'Contacto recuperado del archivo.'); return ok({});
   }
   if (act === 'restringir') {
@@ -1975,20 +1993,96 @@ async function privRutas(req, env, p, url) {
     const el = eliminable(l, docs); if (!el.ok) return bad(el.error, 409);
     if (d.confirmar !== 'ELIMINAR') return bad('Escribe ELIMINAR para confirmar');
     const e = pideMotivo(); if (e) return e;
-    if (el.directo && !d.sin_bloqueo) return bad('Confirma que es un contacto de prueba para eliminarlo sin bloqueo previo.', 409);
+    if (el.directo && !d.sin_bloqueo) return bad('Confirma que es una prueba, spam o un duplicado para eliminarlo sin bloqueo previo.', 409);
     if (docs.revisar && !d.revisado) return bad('Hay documentos que pueden ser de esta persona y no están enlazados. Revísalos y confírmalo antes de eliminar.', 409);
-    const preDel = docs.presupuestos.filter(x => el.vencido || !x.aceptado).map(x => x.id), facDel = docs.facturas.filter(x => x.estado === 'borrador').map(x => x.id), quedan = docs.facturas.length - facDel.length;
-    const S = [
-      D.prepare('DELETE FROM cap_actividad WHERE lead_id=?').bind(id), D.prepare('DELETE FROM cap_reuniones WHERE lead_id=?').bind(id), D.prepare('DELETE FROM cap_tareas WHERE lead_id=?').bind(id),
-      ...preDel.map(x => D.prepare('DELETE FROM presupuestos WHERE id=?').bind(x)), ...facDel.map(x => D.prepare("DELETE FROM facturas WHERE id=? AND estado='borrador'").bind(x)),
-      D.prepare('UPDATE cap_priv_solicitudes SET detalle=NULL, resolucion=NULL WHERE lead_id=?').bind(id),
-      D.prepare('DELETE FROM leads WHERE id=?').bind(id),
-      D.prepare('INSERT INTO cap_priv_registro (creado,lead_id,accion,detalle) VALUES (?,?,?,?)').bind(now, id, 'eliminacion', clip(`Contacto ${id} eliminado con su historial, reuniones y tareas${preDel.length ? ', y ' + preDel.length + ' presupuesto(s)' : ''}.${quedan ? ' Se conservan ' + quedan + ' factura(s) emitida(s).' : ''}${el.directo ? ' Contacto de prueba, sin bloqueo previo.' : ''} Motivo: ${motivo}`, 500))
-    ];
-    await D.batch(S); // todo o nada
+    const quedan = await borrarContacto(D, l, docs, el, motivo);
     return ok({ eliminado: id, facturas_conservadas: quedan });
   }
   return bad('No encontrado', 404);
+}
+
+// ================== GESTIÓN DE CONTACTOS (privado) ==================
+// Papelera: todo se puede recuperar. Nada se borra solo.
+// Pruebas, spam y duplicados se pueden eliminar para siempre desde aquí.
+// Una persona real que ya no interesa se archiva; si pide que se borren sus datos, sigue el circuito de Privacidad.
+const CLASES = { prueba: 'Prueba', spam: 'Spam', duplicado: 'Duplicado', otro: 'Otro motivo' };
+const CLASE_BORRABLE = ['prueba', 'spam', 'duplicado'];
+
+// Borra un contacto con su historial. Todo o nada. Lo usan la papelera y Privacidad
+async function borrarContacto(D, l, docs, el, motivo) {
+  const now = new Date().toISOString(), id = l.id;
+  const preDel = docs.presupuestos.filter(x => el.vencido || !x.aceptado).map(x => x.id), facDel = docs.facturas.filter(x => x.estado === 'borrador').map(x => x.id), quedan = docs.facturas.length - facDel.length;
+  await D.batch([
+    D.prepare('DELETE FROM cap_actividad WHERE lead_id=?').bind(id), D.prepare('DELETE FROM cap_reuniones WHERE lead_id=?').bind(id), D.prepare('DELETE FROM cap_tareas WHERE lead_id=?').bind(id),
+    ...preDel.map(x => D.prepare('DELETE FROM presupuestos WHERE id=?').bind(x)), ...facDel.map(x => D.prepare("DELETE FROM facturas WHERE id=? AND estado='borrador'").bind(x)),
+    D.prepare('UPDATE cap_priv_solicitudes SET detalle=NULL, resolucion=NULL WHERE lead_id=?').bind(id),
+    D.prepare('DELETE FROM leads WHERE id=?').bind(id),
+    D.prepare('INSERT INTO cap_priv_registro (creado,lead_id,accion,detalle) VALUES (?,?,?,?)').bind(now, id, 'eliminacion', clip(`Contacto ${id} eliminado con su historial, reuniones y tareas${preDel.length ? ', y ' + preDel.length + ' presupuesto(s)' : ''}.${quedan ? ' Se conservan ' + quedan + ' factura(s) emitida(s).' : ''}${el.directo ? ` Sin bloqueo previo: ${el.directo}.` : ''} Motivo: ${motivo}`, 500))
+  ]);
+  return quedan;
+}
+
+async function gestionRutas(req, env, p) {
+  if (!p.startsWith('/api/captacion/admin/contactos')) return null;
+  const D = await cap2db(env), now = new Date().toISOString();
+  const ok = o => json({ ok: true, ...o }, 200, { ...cors(req), 'cache-control': 'no-store' });
+  const bad = (e, s = 400) => json({ ok: false, error: e }, s, cors(req));
+  if (req.method !== 'POST') return bad('Método no válido', 405);
+  const d = await bodyJson(req); if (!d) return bad('Datos no válidos');
+
+  // Alta a mano: alguien que ha escrito por WhatsApp, Instagram o en persona
+  if (p === '/api/captacion/admin/contactos') {
+    const c = {}; for (const [k, n] of [['nombre', 120], ['empresa', 160], ['email', 160], ['telefono', 40], ['instagram', 120], ['web_url', 200], ['tipo', 80], ['fecha', 60], ['lugar', 120], ['presupuesto', 60], ['mensaje', 4000], ['canal', 40]]) c[k] = clip(d[k], n);
+    if (!c.nombre) return bad('Escribe al menos el nombre');
+    if (c.email && !okEmail(c.email)) return bad('Revisa el email');
+    if (c.web_url && !/^https?:\/\//.test(c.web_url)) c.web_url = 'https://' + c.web_url;
+    const a = { creado: now, actualizado: now, ...c, origen: 'manual', estado: 'nuevo', etapa: 'nuevo', notas: '' }, ks = Object.keys(a);
+    const r = await D.prepare(`INSERT INTO leads (${ks.join(',')}) VALUES (${ks.map(() => '?').join(',')})`).bind(...ks.map(k => a[k])).run();
+    await logAct(D, r.meta.last_row_id, 'alta', 'Contacto añadido a mano' + (c.canal ? ' (' + c.canal + ')' : '') + '.');
+    return ok({ id: r.meta.last_row_id });
+  }
+
+  if (p !== '/api/captacion/admin/contactos/lote') return bad('No encontrado', 404);
+  const ids = [...new Set((Array.isArray(d.ids) ? d.ids : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return bad('Elige al menos un contacto');
+  if (ids.length > 50) return bad('Como máximo, 50 contactos a la vez');
+  const v = d.valor;
+  if (d.accion === 'eliminar' && d.confirmar !== 'ELIMINAR') return bad('Falta confirmar la eliminación');
+  if (d.accion === 'etapa' && !ETAPAS.includes(v)) return bad('Etapa no válida');
+  if (d.accion === 'papelera' && !CLASES[v]) return bad('Indica por qué lo quitas');
+  if (d.accion === 'clase' && v !== null && v !== 'prueba') return bad('Marca no válida');
+  if (d.accion === 'seguimiento' && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return bad('Fecha no válida');
+  const hechos = [], fallidos = [];
+  const upd = async (l, sets, txt) => { const k = Object.keys(sets); await D.batch([D.prepare(`UPDATE leads SET ${k.map(x => x + '=?').join(',')}, actualizado=? WHERE id=?`).bind(...k.map(x => sets[x]), now, l.id), D.prepare('INSERT INTO cap_actividad (lead_id,creado,tipo,texto) VALUES (?,?,?,?)').bind(l.id, now, 'cambio', txt)]); };
+  const A = {
+    descartar: l => upd(l, { etapa: 'perdido', estado: 'descartado', motivo_perdida: clip(v, 300) || null }, 'Descartado' + (v ? ': ' + clip(v, 300) : '') + '.'),
+    reabrir: l => upd(l, { etapa: 'nuevo', estado: 'nuevo', motivo_perdida: null }, 'Reabierto: vuelve a «Nuevo».'),
+    etapa: l => upd(l, { etapa: v, estado: ETAPA_A_ESTADO[v], ...(v === 'perdido' ? {} : { motivo_perdida: null }) }, `Etapa: ${l.etapa || l.estado} → ${v}`),
+    archivar: l => upd(l, { archivado: 1 }, 'Archivado.'),
+    desarchivar: l => upd(l, { archivado: 0 }, 'Recuperado del archivo.'),
+    papelera: l => upd(l, { papelera: now, clase: v, archivado: 1 }, `Movido a la papelera (${CLASES[v].toLowerCase()}).`),
+    restaurar: l => upd(l, { papelera: null, clase: null, archivado: 0 }, 'Recuperado de la papelera.'),
+    clase: l => upd(l, { clase: v }, v ? 'Marcado como prueba: no cuenta en las estadísticas.' : 'Ya no está marcado como prueba.'),
+    cliente: l => upd(l, v ? { es_cliente: 1, cliente_desde: l.cliente_desde || now, etapa: 'ganado', estado: 'cerrado' } : { es_cliente: 0, cliente_desde: null }, v ? 'Convertido en cliente.' : 'Ya no figura como cliente.'),
+    seguimiento: l => upd(l, { proximo_seguimiento: v || null }, v ? 'Próximo seguimiento: ' + v : 'Seguimiento quitado.'),
+    eliminar: async l => {
+      if (!l.papelera) throw new Error('Muévelo antes a la papelera');
+      const docs = await privDocs(D, l), el = eliminable(l, docs); if (!el.ok) throw new Error(el.error);
+      if (await D.prepare("SELECT id FROM cap_priv_solicitudes WHERE lead_id=? AND estado IN ('recibida','en_curso') LIMIT 1").bind(l.id).first()) throw new Error('Tiene una solicitud de privacidad abierta: resuélvela desde Captación › Privacidad');
+      await borrarContacto(D, l, docs, el, 'papelera, ' + (CLASES[l.clase] || 'prueba').toLowerCase());
+    }
+  };
+  if (!Object.hasOwn(A, d.accion)) return bad('Acción no válida');
+  for (const id of ids) {
+    const l = await D.prepare('SELECT * FROM leads WHERE id=?').bind(id).first();
+    try {
+      if (!l) throw new Error('Ya no existe');
+      if (PRIV_ESTADOS[l.priv_estado]) throw new Error(await privGuard(D, id));
+      if (l.papelera && !['restaurar', 'eliminar', 'papelera'].includes(d.accion)) throw new Error('Está en la papelera: recupéralo antes');
+      await A[d.accion](l); hechos.push(id);
+    } catch (e) { fallidos.push({ id, nombre: l && !PRIV_ESTADOS[l.priv_estado] ? l.empresa || l.nombre : 'Ref. ' + id, error: e.message }); }
+  }
+  return ok({ hechos, fallidos });
 }
 
 const SEAL = `<svg viewBox="-240 -150 480 300" aria-hidden="true"><ellipse rx="229" ry="139" fill="none" stroke="#AA4A36" stroke-width="22"/><path fill="#AA4A36" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>`;

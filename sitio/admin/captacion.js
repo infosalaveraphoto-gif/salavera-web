@@ -41,7 +41,7 @@
     ['resumen', 'Resumen'], ['leads', 'Leads'], ['pipeline', 'Pipeline comercial'], ['seguimiento', 'Seguimiento comercial'], ['reuniones', 'Calendario de reuniones'],
     ['landings', 'Landing pages'], ['formularios', 'Cuestionarios'], ['diagnosticos', 'Diagnósticos'],
     ['campanas', 'Campañas'], ['creatividades', 'Creatividades'], ['automatizaciones', 'Automatizaciones'],
-    ['analitica', 'Analítica'], ['config', 'Configuración']];
+    ['analitica', 'Analítica'], ['privacidad', 'Privacidad'], ['config', 'Configuración']];
 
   let L = [], REU = [], built = false, sub = 'resumen', range = '30', custom = { d: '', h: '' }, filt = { sector: '', landing: '', fuente: '' }, origen = 'todos', q = '', modal = '', tablero = 'comercial';
 
@@ -329,7 +329,7 @@
     const ACT = { alta: 'Alta', cuestionario: 'Cuestionario', cambio: 'Cambio', nota: 'Nota', llamada: 'Llamada', email: 'Email', whatsapp: 'WhatsApp', recordatorio: 'Recordatorio', reunion: 'Reunión' };
     $('#cpFicha').innerHTML = `
       <header class="cp-fh"><div><span class="kicker">${esc(SECT[l.sector] || l.tipo || 'Lead')}${l.landing ? ' · /descubre/' + esc(l.landing === 'principal' ? '' : l.landing) : ''}${l.relacion && l.relacion !== 'contratacion' ? ' · ' + REL[l.relacion] : ''}</span><h2>${esc(l.empresa || l.nombre)}</h2><p class="cp-muted">${l.empresa ? esc(l.nombre) + ' · ' : ''}Entró el ${fmtDT(l.creado)}${l.es_cliente ? ` · <b class="cp-ok">Cliente desde ${fmtD(l.cliente_desde)}</b>` : ''}</p></div>${l.puntuacion != null ? `<div class="cp-ring ${pr ? pr[1] : ''}"><b>${l.puntuacion}</b><small>${pr ? pr[0] : ''}</small></div>` : ''}</header>
-      <div class="cp-qa">${wa ? `<button class="btn solid sm" data-a="wa">WhatsApp</button>` : ''}${ml ? `<button class="btn sm" data-a="ml">Redactar correo</button>` : ''}<button class="btn sm" data-a="rec">Crear tarea</button><button class="btn sm" data-a="reu">Agendar reunión</button>${esColab(l) ? '' : '<button class="btn sm" data-a="pre">Generar presupuesto</button>'}${l.es_cliente || esColab(l) ? '' : '<button class="btn sm" data-a="cli">Convertir en cliente</button>'}<button class="btn sm" data-a="arc">Archivar</button></div>
+      <div class="cp-qa">${wa ? `<button class="btn solid sm" data-a="wa">WhatsApp</button>` : ''}${ml ? `<button class="btn sm" data-a="ml">Redactar correo</button>` : ''}<button class="btn sm" data-a="rec">Crear tarea</button><button class="btn sm" data-a="reu">Agendar reunión</button>${esColab(l) ? '' : '<button class="btn sm" data-a="pre">Generar presupuesto</button>'}${l.es_cliente || esColab(l) ? '' : '<button class="btn sm" data-a="cli">Convertir en cliente</button>'}<button class="btn sm" data-a="arc">Archivar</button><button class="btn sm" data-a="priv">Privacidad</button></div>
       <div class="cp-inline" id="cpIn" hidden></div>
       <div class="cp-fgrid">
         <label>Etapa<select id="cpEt">${ETAPAS.map(([k, t]) => `<option value="${k}"${k === et ? ' selected' : ''}>${(esColab(l) && ET_COL[k]) || t}</option>`).join('')}</select></label>
@@ -395,12 +395,13 @@
       if (a === 'reu') { inl.hidden = false; inl.innerHTML = `<label>Fecha y hora<input type="datetime-local" id="mD"></label><label>Formato<select id="mF"><option>Videollamada</option><option>Llamada</option><option>En persona</option></select></label><label>Duración<select id="mL"><option value="20">20 min</option><option value="30" selected>30 min</option><option value="60">1 hora</option></select></label><button class="btn solid sm" id="mOk">Agendar</button>`; $('#mD').focus(); $('#mOk').onclick = async () => { const d = $('#mD').value; if (!d) { toast('Elige fecha y hora'); return; } try { const r = await req('/api/reuniones', { method: 'POST', body: JSON.stringify({ lead_id: l.id, inicio: new Date(d).toISOString(), formato: $('#mF').value, duracion: +$('#mL').value }) }); toast('Reunión agendada'); await loadReu(); badges(); const nr = REU.find(x => x.id === r.id); if (nr) ics(nr); reload('reu'); } catch (e) { toast(e.message); } }; }
       if (a === 'pre') { if (!window.SLVRQ) return; const servs = (R0.servicios && R0.servicios.l) ? [].concat(R0.servicios.l).join(', ') : l.tipo; close(); SLVRQ.fromLead({ id: l.id, nombre: l.empresa || l.nombre, tipo: servs, lugar: l.lugar, fecha: l.fecha }); }
       if (a === 'cli') { if (await patch({ es_cliente: true }, 'Convertido en cliente')) reload('act'); }
-      if (a === 'arc') { if (confirmInline(b, '¿Archivar? Saldrá de las listas, pero no se borra.')) { if (await patch({ archivado: true }, 'Archivado')) close(); } }
+      if (a === 'priv') { $('#cpDrawer').hidden = true; document.body.style.overflow = ''; go('privacidad'); SLVRPV.ficha(l.id); return; }
+      if (a === 'arc') { if (confirmInline(b, '¿Archivar? Saldrá de las listas, pero no se borra. Se recupera desde Privacidad.')) { if (await patch({ archivado: true }, 'Archivado')) close(); } }
     });
   }
   function confirmInline(btn, msg) { if (btn.dataset.sure) return true; btn.dataset.sure = 1; const t = btn.textContent; btn.textContent = 'Pulsa otra vez para confirmar'; btn.title = msg; setTimeout(() => { delete btn.dataset.sure; btn.textContent = t; }, 4000); return false; }
 
-  window.SLVRC_ = { etTxt, REL, R, SUBS, req, esc, head, empty, toast, fmtD, fmtDT, eur, pct, main, go: s => go(s), getL: () => L, loadLeads, open: id => open(id), LANDINGS, SECT, ETAPAS, ET, etapa, waLink, confirmInline, SITE, $, $$, ask, F: () => F };
+  window.SLVRC_ = { sub: () => sub, etTxt, REL, R, SUBS, req, esc, head, empty, toast, fmtD, fmtDT, eur, pct, main, go: s => go(s), getL: () => L, loadLeads, open: id => open(id), LANDINGS, SECT, ETAPAS, ET, etapa, waLink, confirmInline, SITE, $, $$, ask, F: () => F };
   window.SLVRC = {
     sub: 'resumen',
     async enter() {

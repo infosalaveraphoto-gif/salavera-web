@@ -16,7 +16,7 @@ La presentación de una propuesta no garantiza su aceptación. Las condiciones, 
 
 Cuando exista una campaña comercial de una marca o una necesidad recurrente de producción, se valorará mediante una propuesta económica personalizada.`;
 // Al elegir estos sectores en el cuestionario general se continúa con el cuestionario especializado
-window.SLVR_RUTAS = { artista: 'videoclips', creador: 'creadores', restaurante: 'restaurantes' };
+window.SLVR_RUTAS = { artista: 'videoclips', creador: 'creadores', restaurante: 'restaurantes', evento: 'eventos', boda: 'bodas' };
 window.SLVR_FORMS = {
   general: {
     id: 'general', nombre: 'Cuestionario general',
@@ -120,7 +120,9 @@ window.SLVR_FORMS = {
       { id: 'inicio', type: 'single', q: '¿Cuándo quieres empezar?', options: [
         { v: 'ya', l: 'Lo antes posible' }, { v: '2-semanas', l: 'En las próximas dos semanas' }, { v: 'mes', l: 'El mes que viene' },
         { v: '3-meses', l: 'Más adelante' }, { v: 'valorando', l: 'Estoy valorando opciones' }] },
-      { id: 'ubicacion', type: 'location', q: '¿Dónde grabarías normalmente?', sub: 'Ciudad o zona.' },
+      { id: 'ubicacion', type: 'location', q: '¿Dónde grabarías normalmente?', sub: 'Ciudad o zona.',
+        // La pregunta cambia según lo que ha pedido: se usa la primera variante que encaja
+        qVar: [{ id: 'servicios', only: ['foto'], q: '¿Dónde haríamos las sesiones de fotos?' }, { id: 'servicios', only: ['edicion'], q: '¿Desde dónde trabajas?' }, { id: 'servicios', in: ['foto', 'eventos', 'viajes', 'marcas'], q: '¿Dónde trabajaríamos normalmente?' }] },
       { id: 'canal', type: 'fields', q: 'Enséñanos tu contenido', sub: 'Opcional. Solo lo verá Daniel.', private: true, fields: [
         { id: 'link_canal', l: 'Tu canal o perfil principal', type: 'url', ph: 'https://youtube.com/@… o https://instagram.com/…' },
         { id: 'referencias', l: 'Creadores o vídeos que te inspiran', type: 'textarea', ph: 'Enlaces o nombres' }] }
@@ -156,6 +158,45 @@ window.SLVR_FORMS = {
         { id: 'link_spotify', l: 'Spotify', type: 'url', ph: 'https://open.spotify.com/…' }, { id: 'link_youtube', l: 'YouTube', type: 'url', ph: 'https://youtube.com/…' },
         { id: 'link_instagram', l: 'Instagram', ph: '@tuusuario' }, { id: 'link_cancion', l: 'Canción inédita (enlace privado)', type: 'url', ph: 'Drive, WeTransfer, SoundCloud privado…' },
         { id: 'referencias', l: 'Referencias audiovisuales', type: 'textarea', ph: 'Enlaces a videoclips que te gusten' }, { id: 'link_moodboard', l: 'Moodboard', type: 'url', ph: 'Pinterest, Drive…' }] }
+    ]
+  },
+
+  // En bodas y eventos la fecha del acto y la prisa por contratar son dos preguntas distintas
+  bodas: {
+    id: 'bodas', nombre: 'Bodas', preset: { sector: { v: 'boda', l: 'Boda', q: 'Tipo de proyecto' } },
+    steps: [
+      { id: 'fecha_evento', type: 'single', q: '¿Cuándo es la boda?', options: [
+        { v: 'fecha', l: 'Ya tenemos fecha', field: { id: 'fecha_concreta', type: 'date', l: '¿Qué día?', req: true, futura: true } }, { v: 'sin-fecha', l: 'Aún no la tenemos' }] },
+      { id: 'ubicacion', type: 'location', q: '¿Dónde será?', sub: 'Municipio o lugar de la celebración.', label: 'O escribid el municipio o el lugar', chips: ['Madrid', 'Otra ciudad de España', 'Fuera de España', 'Aún no lo sabemos'] },
+      { id: 'servicios', type: 'multi', max: 2, q: '¿Queréis fotos, vídeo o las dos cosas?', sub: 'Podéis elegir las dos.', options: [
+        { v: 'foto', l: 'Fotografía' }, { v: 'audiovisual', l: 'Vídeo' }, { v: 'asesoramiento', l: 'No lo tenemos claro', solo: true }] },
+      { id: 'momentos', type: 'multi', q: '¿Qué momentos queréis cubrir?', sub: 'Elegid todos los que queráis.', options: [
+        { v: 'preparativos', l: 'Preparativos' }, { v: 'ceremonia', l: 'Ceremonia' }, { v: 'retratos', l: 'Retratos de pareja' }, { v: 'coctel', l: 'Cóctel' },
+        { v: 'banquete', l: 'Banquete y discursos' }, { v: 'fiesta', l: 'Fiesta' }, { v: 'fuera', l: 'Preboda o postboda' }] },
+      { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tenéis previsto?', sub: 'Orientativo, para proponeros algo realista.', options: PRESU() },
+      { id: 'inicio', type: 'single', q: '¿En qué punto estáis?', sub: 'Para saber cuándo queréis cerrar foto y vídeo.', options: [
+        { v: 'ya', l: 'Queremos reservar cuanto antes' }, { v: 'mes', l: 'Queremos decidirlo este mes' }, { v: 'valorando', l: 'Estamos comparando opciones' }] }
+    ]
+  },
+
+  eventos: {
+    id: 'eventos', nombre: 'Eventos', preset: { sector: { v: 'evento', l: 'Evento', q: 'Tipo de proyecto' } },
+    steps: [
+      { id: 'tipo_evento', type: 'single', q: '¿Qué tipo de acto es?', options: [
+        { v: 'corporativo', l: 'Congreso o acto de empresa' }, { v: 'marca', l: 'Presentación o acción de marca' }, { v: 'concierto', l: 'Concierto, festival o fiesta' },
+        { v: 'deportivo', l: 'Evento deportivo' }, { v: 'privado', l: 'Celebración privada' }, { v: 'otro', l: 'Otro' }] },
+      { id: 'fecha_evento', type: 'single', q: '¿Cuándo es el evento?', options: [
+        { v: 'fecha', l: 'Ya tiene fecha', field: { id: 'fecha_concreta', type: 'date', l: '¿Qué día? Si dura varios, el primero', req: true, futura: true } }, { v: 'sin-fecha', l: 'Aún no está cerrada' }] },
+      { id: 'ubicacion', type: 'location', q: '¿Dónde se celebra?', sub: 'Ciudad o recinto.', label: 'O escribe la ciudad o el recinto', chips: ['Madrid', 'Otra ciudad de España', 'Fuera de España', 'Aún no lo sé'] },
+      { id: 'duracion', type: 'single', q: '¿Cuánto dura?', options: [
+        { v: 'horas', l: 'Unas horas' }, { v: 'media', l: 'Media jornada' }, { v: 'dia', l: 'Un día completo' }, { v: 'varios', l: 'Varios días' }, { v: 'no-claro', l: 'Aún no lo sé' }] },
+      { id: 'servicios', type: 'multi', max: 3, q: '¿Qué cobertura necesitas?', sub: 'Puedes elegir varias.', options: [
+        { v: 'foto', l: 'Fotografía' }, { v: 'audiovisual', l: 'Vídeo resumen' }, { v: 'contenido-redes', l: 'Clips verticales para redes' }, { v: 'asesoramiento', l: 'No lo tengo claro', solo: true }] },
+      { id: 'entrega', type: 'single', q: '¿Para cuándo necesitas el primer material?', options: [
+        { v: 'acto', l: 'Al acabar el acto, para prensa o redes' }, { v: 'dia', l: 'Al día siguiente' }, { v: 'semana', l: 'Durante la semana siguiente' }, { v: 'calma', l: 'No hay prisa' }] },
+      { id: 'presupuesto', type: 'single', q: '¿Qué presupuesto tienes previsto?', sub: 'Orientativo, para proponerte algo realista.', options: PRESU() },
+      { id: 'inicio', type: 'single', q: '¿Cuándo quieres cerrar la contratación?', options: [
+        { v: 'ya', l: 'Cuanto antes' }, { v: 'mes', l: 'Durante este mes' }, { v: 'valorando', l: 'Estoy comparando opciones' }] }
     ]
   }
 };

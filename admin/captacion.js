@@ -28,7 +28,7 @@
     ['principal', '/descubre/', 'general', '¿Qué necesita tu marca para destacar?'], ['negocios', '/descubre/negocios/', 'general', 'Empresas y negocios'],
     ['restaurantes', '/descubre/restaurantes/', 'restaurantes', 'Restaurantes'], ['videoclips', '/descubre/videoclips/', 'videoclips', 'Videoclips'],
     ['marca-personal', '/descubre/marca-personal/', 'general', 'Marca personal'], ['creadores', '/descubre/creadores/', 'creadores', 'Creadores'], ['redes-sociales', '/descubre/redes-sociales/', 'general', 'Gestión de redes'],
-    ['eventos', '/descubre/eventos/', 'general', 'Eventos'], ['bodas', '/descubre/bodas/', 'general', 'Bodas'], ['proyecto', '/descubre/proyecto/', 'general', 'Proyecto (genérica)']];
+    ['eventos', '/descubre/eventos/', 'eventos', 'Eventos'], ['bodas', '/descubre/bodas/', 'bodas', 'Bodas'], ['proyecto', '/descubre/proyecto/', 'general', 'Proyecto (genérica)']];
   const REL = { contratacion: 'Contratación profesional', colaboracion: 'Colaboración creativa', mixta: 'Colaboración mixta' };
   const esColab = l => l.relacion === 'colaboracion';
   // En colaboraciones las etapas son las mismas, con otro nombre: no hay presupuesto ni cliente

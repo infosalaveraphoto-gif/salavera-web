@@ -108,7 +108,10 @@
   const hecho = st => (S.carried || []).includes(st.id) && !!S.answers[st.id];
   const evento = id => RUTA ? FORM.id + ':' + id : id;
   if (FORM.steps.some(st => st.colab)) colabTexto();
-  const qText = st => { if (st.qAlt) { const v = ansV(st.qAlt.when.id); if (st.qAlt.when.in.includes(v)) return st.qAlt.q; } return st.q; };
+  const encaja = w => { const v = ansV(w.id), a = Array.isArray(v) ? v : v == null ? [] : [v]; return w.only ? a.length > 0 && a.every(x => w.only.includes(x)) : a.some(x => (w.in || []).includes(x)); };
+  const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const campoOk = (f, v) => !f.req || (!!v && (!f.futura || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= hoyISO() && v < '2100')));
+  const qText = st => { const qv = (st.qVar || []).find(encaja); if (qv) return qv.q; if (st.qAlt) { const v = ansV(st.qAlt.when.id); if (st.qAlt.when.in.includes(v)) return st.qAlt.q; } return st.q; };
 
   // ---------- Pintado ----------
   const $ = s => root.querySelector(s);
@@ -139,7 +142,7 @@
       const sel = a ? (Array.isArray(a.v) ? a.v : [a.v]) : [];
       body = `<div class="qz-opts${st.options.length > 6 ? ' many' : ''}" role="${st.type === 'single' ? 'radiogroup' : 'group'}" aria-label="${esc(qText(st))}">${st.options.map((o, k) => `<button type="button" class="qz-opt" role="${st.type === 'single' ? 'radio' : 'checkbox'}" aria-checked="${sel.includes(o.v)}" data-v="${esc(o.v)}"${k === 0 ? ' data-focus' : ''}><span class="qz-k" aria-hidden="true">${String.fromCharCode(65 + k)}</span><span class="qz-l">${esc(o.l)}</span><span class="qz-tick" aria-hidden="true"></span></button>`).join('')}</div>`;
       const fopt = st.options.find(o => o.field && sel.includes(o.v));
-      if (st.options.some(o => o.field)) { const of = st.options.find(o => o.field).field; body += `<label class="qz-field qz-extra"${fopt ? '' : ' hidden'}><span>${esc(of.l)}</span><input type="${of.type || 'text'}" data-fid="${of.id}" value="${esc(ansV(of.id) || '')}"></label>`; }
+      if (st.options.some(o => o.field)) { const of = st.options.find(o => o.field).field; body += `<label class="qz-field qz-extra"${fopt ? '' : ' hidden'}><span>${esc(of.l)}</span><input type="${of.type || 'text'}" data-fid="${of.id}" value="${esc(ansV(of.id) || '')}"${of.futura ? ` min="${hoyISO()}"` : ''}></label><p class="qz-err" role="alert"></p>`; }
       if (st.type === 'multi') body += `<div class="qz-nav"><button type="button" class="btn solid qz-next" ${sel.length ? '' : 'disabled'}>Continuar <span class="arr">→</span></button><small>${st.max ? 'Hasta ' + st.max : ''}</small></div>`;
       if (st.colab) body += `<details class="qz-colab"><summary>Cómo funcionan las colaboraciones</summary><div data-colab>${colabHtml()}</div></details>`;
       if (st.type === 'single' && st.options.some(o => o.field)) body += `<div class="qz-nav"><button type="button" class="btn solid qz-next" ${sel.length ? '' : 'disabled'}>Continuar <span class="arr">→</span></button></div>`;
@@ -151,8 +154,8 @@
       }).join('')}</div>${st.private ? '<p class="qz-private">🔒 Privado: estos enlaces solo se guardan en el panel interno.</p>' : ''}<div class="qz-nav"><button type="button" class="btn solid qz-next">Continuar <span class="arr">→</span></button>${st.fields.every(f => !f.req) ? '<button type="button" class="link qz-skip">Saltar</button>' : ''}</div><p class="qz-err" role="alert"></p>`;
     } else if (st.type === 'location') {
       const v = ansV(st.id) || '';
-      const chips = ['Madrid', 'Otra ciudad de España', 'Fuera de España', 'En remoto', 'Aún no lo sé'];
-      body = `<div class="qz-chips">${chips.map(c => `<button type="button" class="qz-chip" aria-pressed="${v === c}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><label class="qz-field"><span>O escribe la ciudad o provincia</span><input type="text" data-fid="${st.id}" value="${esc(chips.includes(v) ? '' : v)}" placeholder="Ej.: Valencia, Toledo, Lisboa…" autocomplete="address-level2" data-focus></label><div class="qz-nav"><button type="button" class="btn solid qz-next" ${v ? '' : 'disabled'}>Continuar <span class="arr">→</span></button></div>`;
+      const chips = st.chips || ['Madrid', 'Otra ciudad de España', 'Fuera de España', 'En remoto', 'Aún no lo sé'];
+      body = `<div class="qz-chips">${chips.map(c => `<button type="button" class="qz-chip" aria-pressed="${v === c}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><label class="qz-field"><span>${esc(st.label || 'O escribe la ciudad o provincia')}</span><input type="text" data-fid="${st.id}" value="${esc(chips.includes(v) ? '' : v)}" placeholder="Ej.: Valencia, Toledo, Lisboa…" autocomplete="address-level2" data-focus></label><div class="qz-nav"><button type="button" class="btn solid qz-next" ${v ? '' : 'disabled'}>Continuar <span class="arr">→</span></button></div>`;
     }
     swap(`<div class="qz-step" data-type="${st.type}"><span class="qz-num">Pregunta ${S.i + 1 + (RUTA ? 1 : 0)}</span><h2 tabindex="-1">${esc(qText(st))}</h2>${st.sub ? `<p class="qz-sub">${esc(st.sub)}</p>` : ''}${body}</div>`, dir);
     setTimeout(() => bind(st), RM ? 0 : 150);
@@ -211,7 +214,7 @@
         if (ex) { ex.hidden = true; delete S.answers[ex.querySelector('input').dataset.fid]; }
         stage.dataset.lock = 1; b.classList.add('pop'); answered(st); setTimeout(() => { delete stage.dataset.lock; next(); }, RM ? 0 : 280);
       }));
-      if (nb) nb.addEventListener('click', () => { const ex = stage.querySelector('.qz-extra input'); if (ex && ex.value) S.answers[ex.dataset.fid] = { v: ex.value, l: ex.value, q: ex.closest('label').querySelector('span').textContent }; answered(st); next(); });
+      if (nb) nb.addEventListener('click', () => { const ex = stage.querySelector('.qz-extra input'); const of = (st.options.find(o => o.field && o.v === ansV(st.id)) || {}).field; if (of && !campoOk(of, ex.value)) { stage.querySelector('.qz-err').textContent = ex.value ? 'Esa fecha ya ha pasado. Revísala.' : 'Elige el día para continuar.'; ex.focus(); return; } if (ex && ex.value) S.answers[ex.dataset.fid] = { v: ex.value, l: ex.value, q: ex.closest('label').querySelector('span').textContent }; answered(st); next(); });
     }
     if (st.type === 'multi') {
       opts.forEach(b => b.addEventListener('click', () => {
@@ -359,7 +362,7 @@
           const r = await fetch(API + '/api/captacion/admin/docs/diag-prueba', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + prevToken() }, body: JSON.stringify({ respuestas: S.answers }) });
           const j = await r.json().catch(() => ({}));
           if (!r.ok || !j.ok) throw new Error(r.status === 401 ? 'Vista previa: entra en el panel en esta misma ventana para ver el diagnóstico.' : (j.error || 'Error'));
-          S.done = true; S.result = { ref: 'VISTA PREVIA', d: j.diagnostico, nombre: c.nombre, cliente: c.empresa || ansV('nombre_artistico') || c.nombre }; result(S.result); return;
+          S.done = true; S.result = { ref: 'VISTA PREVIA', d: j.diagnostico, nombre: c.nombre.trim().split(/\s+/)[0], cliente: c.empresa || ansV('nombre_artistico') || c.nombre.trim().split(/\s+/)[0] }; result(S.result); return;
         }
         const r = await fetch(API + '/api/captacion/lead', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
           idem: S.idem, landing: LANDING, formulario: FORM.id, sector: ansV('sector'), respuestas: S.answers, utm: T.utm, t_ms: Date.now() - S.t0,
@@ -368,7 +371,7 @@
           consent_texto: '[' + (window.SLVR_CONTACT.version || '') + '] ' + window.SLVR_CONTACT.privacidad + (c.consent_comercial ? ' | ' + window.SLVR_CONTACT.comercial : ''), web_hp: c.web_hp }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error(j.error || 'No hemos podido enviar tu solicitud.');
-        S.done = true; S.result = { ref: j.ref, d: j.diagnostico, nombre: c.nombre, token: j.token, tel: telOk(c.telefono), pref: c.pref_contacto, cliente: c.empresa || ansV('nombre_artistico') || c.nombre }; S.contact = { nombre: c.nombre };
+        S.done = true; S.result = { ref: j.ref, d: j.diagnostico, nombre: c.nombre.trim().split(/\s+/)[0], token: j.token, tel: telOk(c.telefono), pref: c.pref_contacto, cliente: c.empresa || ansV('nombre_artistico') || c.nombre.trim().split(/\s+/)[0] }; S.contact = { nombre: c.nombre };
         persist();
         T.send('Lead'); if (j.cualificado) T.send('QualifiedLead');
         result(S.result);

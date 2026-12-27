@@ -1,0 +1,100 @@
+// SALAVERA · Citas de danielsalavera.com en Google Calendar
+// Este script vive en tu cuenta de Google. Solo responde a tu panel, que usa la clave de abajo. No la compartas.
+const CLAVE = 'PEGAR_CLAVE';
+const CORREO_VISIBLE = 'hello@danielsalavera.com';
+
+function doPost(e) {
+  let r;
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (!claveOk_(d)) r = { ok: false, error: 'La clave no coincide. En el script de Google, ejecuta «olvidarPanel» y vuelve a conectar.' };
+    else if (typeof Calendar === 'undefined') r = { ok: false, error: 'Falta añadir el servicio «Google Calendar API» en el script.' };
+    else r = Object.assign({ ok: true }, ACCIONES[d.accion](d));
+  } catch (x) { r = { ok: false, error: String(x.message || x), ocupado: !!x.ocupado }; }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() { return ContentService.createTextOutput('OK'); }
+
+// Púlsala una vez con «Ejecutar» para dar permiso. Solo mira cuál es tu calendario.
+function autorizar() { Logger.log('Listo: ' + Calendar.Calendars.get('primary').id); }
+
+// Sin clave escrita arriba, el script se queda con la del primer panel que se conecta y desde entonces solo le responde a él
+function claveOk_(d) {
+  if (!/^[a-f0-9]{48}$/.test(String(d.clave || ''))) return false;
+  if (/^[a-f0-9]{48}$/.test(CLAVE)) return d.clave === CLAVE;
+  const p = PropertiesService.getScriptProperties(), g = p.getProperty('clave');
+  if (g) return d.clave === g;
+  if (d.accion !== 'probar') return false;
+  p.setProperty('clave', d.clave); return true;
+}
+// Solo si desconectas el panel y quieres volver a emparejarlo
+function olvidarPanel() { PropertiesService.getScriptProperties().deleteProperty('clave'); }
+
+const ACCIONES = {
+  probar: () => ({ cuenta: Calendar.Calendars.get('primary').id }),
+  ocupado: d => ({ ocupado: ocupado_(d.desde, d.hasta, d.menos) }),
+  crear: d => conTurno_(() => {
+    const ya = cita_(d.id); if (ya && ya.status !== 'cancelled') return salida_(ya);
+    if (d.comprobar) libre_(d);
+    const ev = cuerpo_(d); ev.id = d.id;
+    return salida_(Calendar.Events.insert(ev, 'primary', { sendUpdates: 'all', conferenceDataVersion: 1 }));
+  }),
+  mover: d => conTurno_(() => {
+    const ya = cita_(d.id); if (!ya || ya.status === 'cancelled') throw new Error('Esa cita ya no está en Google Calendar');
+    if (d.comprobar) libre_(d);
+    const ev = d.titulo ? cuerpo_(d, ya) : { start: hora_(d.inicio), end: hora_(d.fin) };
+    return salida_(Calendar.Events.patch(ev, 'primary', d.id, { sendUpdates: 'all', conferenceDataVersion: 1 }));
+  }),
+  cancelar: d => {
+    const ya = cita_(d.id);
+    if (ya && ya.status !== 'cancelled') Calendar.Events.remove('primary', d.id, { sendUpdates: d.avisar ? 'all' : 'none' });
+    return {};
+  },
+  estado: d => {
+    const citas = {};
+    d.ids.forEach(id => {
+      const ev = cita_(id);
+      if (!ev || ev.status === 'cancelled') { citas[id] = { cancelada: true }; return; }
+      const inv = (ev.attendees || []).filter(a => !a.organizer && !a.self && a.email !== CORREO_VISIBLE)[0];
+      if (ev.start.dateTime) citas[id] = { inicio: ev.start.dateTime, fin: ev.end.dateTime, respuesta: inv ? inv.responseStatus : null };
+    });
+    return { citas: citas };
+  }
+};
+
+function hora_(t) { return { dateTime: t, timeZone: 'Europe/Madrid' }; }
+function salida_(ev) { return { id: ev.id, link: ev.htmlLink, meet: ev.hangoutLink || null }; }
+function cita_(id) { try { return Calendar.Events.get('primary', id); } catch (x) { if (/not found|deleted|404|410/i.test(String(x))) return null; throw x; } }
+function cuerpo_(d, ya) {
+  const inv = [{ email: CORREO_VISIBLE, displayName: 'Daniel Salavera', responseStatus: 'accepted' }];
+  if (d.email && d.email !== CORREO_VISIBLE) inv.push({ email: d.email, displayName: d.nombre || undefined });
+  const ev = { summary: d.titulo, description: d.descripcion, location: d.lugar || '', start: hora_(d.inicio), end: hora_(d.fin), attendees: inv, guestsCanInviteOthers: false,
+    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 60 }, { method: 'popup', minutes: 10 }] } };
+  if (d.meet && !(ya && ya.hangoutLink)) ev.conferenceData = { createRequest: { requestId: Utilities.getUuid(), conferenceSolutionKey: { type: 'hangoutsMeet' } } };
+  if (!d.meet && ya && ya.hangoutLink) ev.conferenceData = null;
+  return ev;
+}
+function conTurno_(f) { const l = LockService.getScriptLock(); l.waitLock(15000); try { return f(); } finally { l.releaseLock(); } }
+function libre_(d) {
+  const a = new Date(d.inicio), b = new Date(d.fin);
+  if (ocupado_(d.inicio, d.fin, d.id).some(x => new Date(x[0]) < b && new Date(x[1]) > a)) { const x = new Error('Ese hueco está ocupado'); x.ocupado = true; throw x; }
+}
+// Lo que tienes ocupado: tu calendario principal y los demás calendarios tuyos que tengas visibles
+function ocupado_(desde, hasta, menos) {
+  const out = []; let pag = null;
+  do {
+    const r = Calendar.Events.list('primary', { timeMin: new Date(desde).toISOString(), timeMax: new Date(hasta).toISOString(), singleEvents: true, maxResults: 250, pageToken: pag || undefined });
+    (r.items || []).forEach(ev => {
+      if (ev.id === menos || ev.status === 'cancelled' || ev.transparency === 'transparent' || ev.eventType === 'workingLocation' || ev.eventType === 'birthday') return;
+      if ((ev.attendees || []).some(a => a.self && a.responseStatus === 'declined')) return;
+      out.push(ev.start.dateTime ? [ev.start.dateTime, ev.end.dateTime] : [Utilities.parseDate(ev.start.date, 'Europe/Madrid', 'yyyy-MM-dd').toISOString(), Utilities.parseDate(ev.end.date, 'Europe/Madrid', 'yyyy-MM-dd').toISOString()]);
+    });
+    pag = r.nextPageToken;
+  } while (pag);
+  const otros = (Calendar.CalendarList.list({ minAccessRole: 'owner' }).items || []).filter(c => !c.primary && c.selected).slice(0, 20);
+  if (otros.length) {
+    const f = Calendar.Freebusy.query({ timeMin: new Date(desde).toISOString(), timeMax: new Date(hasta).toISOString(), items: otros.map(c => ({ id: c.id })) });
+    Object.keys(f.calendars || {}).forEach(k => (f.calendars[k].busy || []).forEach(x => out.push([x.start, x.end])));
+  }
+  return out;
+}

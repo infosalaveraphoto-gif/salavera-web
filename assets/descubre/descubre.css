@@ -211,3 +211,21 @@ body.qz-finished .dsc-qwrap{position:static}
 .qz-colab summary{cursor:pointer;font-weight:700;min-height:32px;color:var(--soft)}
 .qz-colab summary:focus-visible{outline:2px dashed currentColor;outline-offset:3px}
 .qz-colab p{margin:8px 0 0;color:var(--soft);line-height:1.5}
+
+/* Agenda: reservar una cita */
+.ag{margin-top:22px;border-top:1px solid var(--line);padding-top:20px}.ag h3{font-size:24px;outline:0}.ag-load{color:var(--soft)}
+.ag-fs{border:0;padding:0;margin:20px 0 0;min-width:0}.ag-fs legend{font-weight:700;font-size:14px;margin-bottom:8px;padding:0}.ag-fs legend span{color:var(--soft);font-weight:400}
+.ag-fmt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ag-fmt label{position:relative;cursor:pointer}.ag-fmt input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ag-fmt span{display:block;height:100%;border:1.5px solid var(--line);border-radius:14px;padding:11px 14px}.ag-fmt b,.ag-fmt small{display:block}.ag-fmt small{color:var(--soft);font-size:13px;margin-top:2px}
+.ag-fmt input:checked+span{border-color:var(--oxido);background:rgba(170,74,54,.18)}.ag-fmt input:focus-visible+span{outline:2px solid var(--mostaza);outline-offset:2px}
+.ag-dias{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.ag-dias button{flex:none;width:66px;scroll-snap-align:start;border:1.5px solid var(--line);border-radius:14px;background:none;color:var(--marfil);font:inherit;padding:9px 4px;cursor:pointer;line-height:1.2}.ag-dias b{display:block;font-size:21px}.ag-dias small{display:block;font-size:12.5px;color:var(--soft)}
+.ag-horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}.ag-horas button{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:none;color:var(--marfil);font:inherit;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.ag-dias button:hover,.ag-horas button:hover{border-color:var(--kraft)}.ag-dias [aria-pressed=true],.ag-horas [aria-pressed=true]{background:var(--marfil);border-color:var(--marfil);color:var(--carbon)}.ag-dias [aria-pressed=true] small{color:var(--carbon)}
+.ag-dias button:focus-visible,.ag-horas button:focus-visible{outline:2px solid var(--mostaza);outline-offset:2px}
+.ag>form>.qz-field,.ag .qz-grid{margin-top:20px}.ag-peq{font-size:14px;color:var(--soft);margin:16px 0 0}.ag-peq a,.ag-peq .link{color:var(--kraft)}.ag-aviso{color:var(--mostaza);font-weight:700}
+.ag-tic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--oxido);color:#fff;font-size:22px;margin-bottom:14px}.ag-when{display:grid;gap:3px;margin:12px 0 14px;font-size:17px}.ag-when b{font-size:21px}.ag-when span{color:var(--soft)}
+.ag-page{max-width:760px;margin:0 auto}.ag-page .ag{margin-top:26px}
+@media(max-width:560px){.ag-fmt{grid-template-columns:minmax(0,1fr)}.ag-fmt span{padding:10px 14px}}
+.ag h3,.qz-result .ag h3,.dgp .ag h3{font-size:24px;line-height:1.15;letter-spacing:0;text-transform:none;color:var(--marfil);margin:0 0 8px}
+.ag .link{background:none;border:0;padding:6px 2px;font:inherit;font-weight:700;color:var(--kraft);text-decoration:underline;text-underline-offset:3px;cursor:pointer}

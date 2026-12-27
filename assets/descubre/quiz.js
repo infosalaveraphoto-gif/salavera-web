@@ -408,6 +408,7 @@
         <button type="button" class="btn" id="qzPdf">Descargar en PDF</button>
       </div>
       ${R.token ? `<div class="qz-link qz-noprint"><p><b>Tu enlace privado</b> para volver a ver este diagnóstico cuando quieras${INAPP ? '. Desde Instagram no se puede descargar el PDF: copia el enlace y ábrelo en Safari o Chrome' : ''}.</p><div class="qz-linkrow"><input readonly value="${esc(DIAG_URL(R.token))}" aria-label="Enlace a tu diagnóstico" id="qzLinkI"><button type="button" class="btn sm" id="qzCopy">Copiar enlace</button></div></div>` : ''}
+      <div class="qz-noprint" id="qzAg" hidden></div>
       <form class="qz-meet qz-noprint" id="qzMeetF" hidden><h3>¿Cuándo te viene bien?</h3><p class="qz-sub">Te confirmamos el día y la hora por ${esc({ whatsapp: 'WhatsApp', llamada: 'teléfono', email: 'email' }[R.pref] || 'WhatsApp o email')}.</p>
         <div class="qz-grid"><label class="qz-field"><span>Día preferido</span><input type="date" name="dia" min="${min}" required></label>
         <label class="qz-field"><span>Franja</span><select name="franja"><option>Mañana (10:00-14:00)</option><option>Tarde (16:00-20:00)</option><option>Me adapto</option></select></label>
@@ -423,7 +424,13 @@
       const cp = stage.querySelector('#qzCopy');
       if (cp) cp.addEventListener('click', async () => { const i = stage.querySelector('#qzLinkI'); try { await navigator.clipboard.writeText(i.value); cp.textContent = 'Copiado'; } catch (e) { i.select(); try { document.execCommand('copy'); cp.textContent = 'Copiado'; } catch (x) { cp.textContent = 'Selecciona y copia'; } } setTimeout(() => cp.textContent = 'Copiar enlace', 2500); });
       const mf = stage.querySelector('#qzMeetF');
-      stage.querySelector('#qzMeet').addEventListener('click', () => { mf.hidden = false; mf.querySelector('input').focus(); });
+      stage.querySelector('#qzMeet').addEventListener('click', async () => {
+        const ag = stage.querySelector('#qzAg'), ver = x => x.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+        if (!ag.hidden) return ver(ag); if (!mf.hidden) return ver(mf);
+        // Con Google Calendar conectado se elige un hueco libre; si no, el formulario de siempre
+        if (window.SLVR_AGENDA && await SLVR_AGENDA.montar(ag, { quien: { idem: S.idem }, alternativa: mf, base: root.dataset.base || '/', onOk: (c, cambio) => { if (!cambio) T.send('Schedule'); } })) return ver(ag);
+        mf.hidden = false; mf.querySelector('input').focus();
+      });
       mf.addEventListener('submit', async e => {
         e.preventDefault(); const b = mf.querySelector('button'), er = mf.querySelector('.qz-err');
         if (!mf.dia.value) { er.textContent = 'Elige un día.'; return; }

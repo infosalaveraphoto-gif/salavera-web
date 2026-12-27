@@ -133,8 +133,8 @@
   // ---------- Papelera pequeña en listas de documentos ----------
   const ICO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
   const fila = (html, id, puede, nombre) => `<div class="gs-q">${html}${puede ? `<button type="button" class="gs-del" data-qx="${id}" aria-label="Eliminar ${esc(nombre)}" title="Eliminar">${ICO}</button>` : '<span class="gs-del"></span>'}</div>`;
-  async function borrarDoc(ruta, id, titulo) {
-    if (!await confirmar(`¿Eliminar ${titulo}?`, 'No se puede deshacer.')) return false;
+  async function borrarDoc(ruta, id, titulo, nota) {
+    if (!await confirmar(`¿Eliminar ${titulo}?`, nota || 'No se puede deshacer.')) return false;
     try { await req(ruta + id, null, 'DELETE'); aviso('Eliminado'); return true; } catch (e) { aviso(e.message); return false; }
   }
 

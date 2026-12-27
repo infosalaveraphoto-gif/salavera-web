@@ -33,7 +33,9 @@
     all: async () => ({ results: rows(sql, a) }),
     first: async () => rows(sql, a)[0] ?? null
   });
-  const env = { DB: { prepare: sql => stmt(sql), batch: async l => { const r = []; for (const s of l) r.push(await s.run()); return r; } }, PANEL_PASSWORD: PASS };
+  const env = { DB: { prepare: sql => stmt(sql), batch: async l => { const r = []; for (const s of l) r.push(await s.run()); return r; } }, PANEL_PASSWORD: PASS,
+    // Google Calendar simulado: no crea citas ni envía invitaciones de verdad
+    GCAL: async b => ({ probar: { cuenta: 'simulado' }, ocupado: { ocupado: [] }, crear: { id: b.id, link: '', meet: b.meet ? 'https://meet.google.com/' : null }, mover: { meet: b.meet ? 'https://meet.google.com/' : null }, cancelar: {}, estado: { citas: {} } }[b.accion]) };
 
   function boot() {
     if (!ready) ready = (async () => {

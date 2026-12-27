@@ -70,6 +70,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname.replace(/\/+$/, '') || '/';
+    const ap = await agendaPublica(req, env, p); if (ap) return ap;
     const cp = await capPublic(req, env, p); if (cp) return cp;
 
     // Formulario público de la web
@@ -214,7 +215,8 @@ export default {
 // actividad, reuniones, eventos de embudo y configuración. Reutiliza la tabla `leads`
 // (la misma de Contactos) para no duplicar contactos.
 
-const CAP_VERSION = 6;
+const CAP_VERSION = 7;
+const REU_COLS = ['gcal_id', 'gcal_link', 'meet', 'invitado', 'respuesta', 'ip_hash'];
 const ETAPAS = ['nuevo', 'pendiente', 'contactado', 'reunion_agendada', 'reunion_realizada', 'presupuesto_enviado', 'negociacion', 'ganado', 'perdido', 'seguimiento'];
 const ETAPA_A_ESTADO = { nuevo: 'nuevo', pendiente: 'nuevo', contactado: 'contactado', reunion_agendada: 'contactado', reunion_realizada: 'contactado', seguimiento: 'contactado', presupuesto_enviado: 'presupuesto', negociacion: 'presupuesto', ganado: 'cerrado', perdido: 'descartado' };
 const ESTADO_A_ETAPA = { nuevo: 'nuevo', contactado: 'contactado', presupuesto: 'presupuesto_enviado', cerrado: 'ganado', descartado: 'perdido' };
@@ -253,6 +255,8 @@ async function capdb(env) {
     const hay = new Set((await d.prepare('PRAGMA table_info(leads)').all()).results.map(x => x.name));
     const faltan = LEAD_COLS.filter(([c]) => !hay.has(c));
     if (faltan.length) await d.batch(faltan.map(([c, t]) => d.prepare(`ALTER TABLE leads ADD COLUMN ${c} ${t}`)));
+    const hayR = new Set((await d.prepare('PRAGMA table_info(cap_reuniones)').all()).results.map(x => x.name)), faltanR = REU_COLS.filter(c => !hayR.has(c));
+    if (faltanR.length) await d.batch(faltanR.map(c => d.prepare(`ALTER TABLE cap_reuniones ADD COLUMN ${c} TEXT`)));
     try { await d.prepare('CREATE INDEX IF NOT EXISTS leads_idem ON leads(idem)').run(); } catch (e) {}
     try { await d.prepare('CREATE INDEX IF NOT EXISTS leads_email ON leads(email)').run(); } catch (e) {}
     // Contactos anteriores del cuestionario: completa la modalidad y corrige la estimación del tramo ambiguo
@@ -525,7 +529,7 @@ async function capPublicGet(req, env, p) {
 
 // Rutas privadas (ya autenticadas). Devuelve Response o null.
 async function capPrivate(req, env, p, url) {
-  { const pr = await privRutas(req, env, p, url) || await gestionRutas(req, env, p); if (pr) return pr; }
+  { const pr = await privRutas(req, env, p, url) || await gestionRutas(req, env, p) || await agendaRutas(req, env, p); if (pr) return pr; }
   if (typeof capPrivate2 === 'function') { const x = await capPrivate2(req, env, p, url); if (x) return x; }
   const isCap = p.startsWith('/api/captacion/admin') || p.startsWith('/api/reuniones') || /^\/api\/leads\/\d+(\/actividad)?$/.test(p) && req.method !== 'PATCH';
   if (!isCap) return null;
@@ -570,6 +574,13 @@ async function capPrivate(req, env, p, url) {
     let d; try { d = await req.json(); } catch { return json({ ok: false }, 400, cors(req)); }
     if (!d.lead_id || !d.inicio || isNaN(Date.parse(d.inicio))) return json({ ok: false, error: 'Indica la fecha y la hora' }, 400, cors(req));
     { const g = await privGuard(D, d.lead_id); if (g) return json({ ok: false, error: g }, 423, cors(req)); }
+    if (d.invitar) { // la crea también en Google Calendar y Google envía la invitación
+      const l = await D.prepare('SELECT * FROM leads WHERE id=?').bind(+d.lead_id).first(); if (!l) return json({ ok: false, error: 'Ese contacto ya no existe' }, 404, cors(req));
+      if (l.email && !okEmail(l.email)) return json({ ok: false, error: 'Revisa el correo del contacto antes de invitarle' }, 400, cors(req));
+      const inicio = new Date(d.inicio).toISOString(), formato = clip(d.formato, 40) || 'Videollamada';
+      try { const c = await agendar(D, env, await cfgJson(D, 'gcal'), await getAgenda(D), l, { inicio, duracion: Math.min(480, Math.max(10, +d.duracion || 30)), formato, email: l.email, lugar: clip(d.lugar, 200), notas: clip(d.notas, 2000) }); await trasAgendar(D, l, inicio, formato, `Cita creada en Google Calendar${l.email ? ', con invitación a ' + l.email : ''}:`); return json({ ok: true, id: c.id, meet: c.meet, google: true }, 200, cors(req)); }
+      catch (e) { if (e instanceof ErrorGoogle) return json({ ok: false, error: e.message }, 502, cors(req)); throw e; }
+    }
     const r = await D.prepare('INSERT INTO cap_reuniones (lead_id,creado,actualizado,inicio,duracion,formato,lugar,notas,estado) VALUES (?,?,?,?,?,?,?,?,?)')
       .bind(+d.lead_id, now, now, new Date(d.inicio).toISOString(), Math.min(480, Math.max(10, +d.duracion || 30)), clip(d.formato, 40), clip(d.lugar, 200), clip(d.notas, 2000), 'agendada').run();
     await D.prepare("UPDATE cap_reuniones SET estado='atendida', actualizado=? WHERE lead_id=? AND estado='solicitada'").bind(now, +d.lead_id).run();
@@ -579,8 +590,9 @@ async function capPrivate(req, env, p, url) {
     return json({ ok: true, id: r.meta.last_row_id }, 200, cors(req));
   }
   if ((m = p.match(/^\/api\/reuniones\/(\d+)$/)) && req.method === 'DELETE') {
-    const r = await D.prepare('SELECT lead_id FROM cap_reuniones WHERE id=?').bind(+m[1]).first(); if (!r) return json({ ok: false, error: 'Ya no existe' }, 404, cors(req));
+    const r = await D.prepare('SELECT * FROM cap_reuniones WHERE id=?').bind(+m[1]).first(); if (!r) return json({ ok: false, error: 'Ya no existe' }, 404, cors(req));
     { const g = await privGuard(D, r.lead_id); if (g) return json({ ok: false, error: g }, 423, cors(req)); }
+    if (r.gcal_id && r.estado === 'agendada') try { await gcal(env, await cfgJson(D, 'gcal'), { accion: 'cancelar', id: r.gcal_id, avisar: Date.parse(r.inicio) > Date.now() }); } catch (e) { if (e instanceof ErrorGoogle) return json({ ok: false, error: e.message }, 502, cors(req)); throw e; }
     await D.prepare('DELETE FROM cap_reuniones WHERE id=?').bind(+m[1]).run(); await logAct(D, r.lead_id, 'reunion', 'Reunión eliminada del calendario.');
     return json({ ok: true }, 200, cors(req));
   }
@@ -590,13 +602,16 @@ async function capPrivate(req, env, p, url) {
       const r = await D.prepare('SELECT * FROM cap_reuniones WHERE id=?').bind(+m[1]).first(); if (!r) return json({ ok: false, error: 'Ya no existe' }, 404, cors(req));
       { const g = await privGuard(D, r.lead_id); if (g) return json({ ok: false, error: g }, 423, cors(req)); }
       if (!d.inicio || isNaN(Date.parse(d.inicio))) return json({ ok: false, error: 'Indica la fecha y la hora' }, 400, cors(req));
-      await D.prepare("UPDATE cap_reuniones SET inicio=?, formato=?, duracion=?, estado='agendada', actualizado=? WHERE id=?").bind(new Date(d.inicio).toISOString(), clip(d.formato, 40) || r.formato, Math.min(480, Math.max(10, +d.duracion || r.duracion || 30)), now, r.id).run();
+      const ini = new Date(d.inicio).toISOString(), dur = Math.min(480, Math.max(10, +d.duracion || r.duracion || 30)), fmt = clip(d.formato, 40) || r.formato; let meet = r.meet;
+      if (r.gcal_id) try { const l = await D.prepare('SELECT * FROM leads WHERE id=?').bind(r.lead_id).first(); meet = (await gcal(env, await cfgJson(D, 'gcal'), { accion: 'mover', id: r.gcal_id, inicio: ini, fin: new Date(Date.parse(ini) + dur * 6e4).toISOString(), email: r.invitado, nombre: l.nombre, ...evento(l, fmt, { ...await getAgenda(D), ...(r.lugar ? { lugar: r.lugar } : {}) }) })).meet || null; } catch (e) { if (e instanceof ErrorGoogle) return json({ ok: false, error: e.message }, 502, cors(req)); throw e; }
+      await D.prepare("UPDATE cap_reuniones SET inicio=?, formato=?, duracion=?, meet=?, estado='agendada', actualizado=? WHERE id=?").bind(ini, fmt, dur, meet, now, r.id).run();
       await logAct(D, r.lead_id, 'reunion', `Reunión cambiada al ${new Date(d.inicio).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full', timeStyle: 'short' })}.`);
       return json({ ok: true }, 200, cors(req));
     }
     const est = ['solicitada', 'agendada', 'realizada', 'cancelada', 'atendida'];
     if (!est.includes(d.estado)) return json({ ok: false }, 400, cors(req));
-    const reu = await D.prepare('SELECT lead_id FROM cap_reuniones WHERE id=?').bind(+m[1]).first();
+    const reu = await D.prepare('SELECT * FROM cap_reuniones WHERE id=?').bind(+m[1]).first();
+    if (reu && reu.gcal_id && reu.estado === 'agendada' && d.estado === 'cancelada') try { await gcal(env, await cfgJson(D, 'gcal'), { accion: 'cancelar', id: reu.gcal_id, avisar: Date.parse(reu.inicio) > Date.now() }); } catch (e) { if (e instanceof ErrorGoogle) return json({ ok: false, error: e.message }, 502, cors(req)); throw e; }
     await D.prepare('UPDATE cap_reuniones SET estado=?, actualizado=? WHERE id=?').bind(d.estado, now, +m[1]).run();
     if (reu && d.estado === 'realizada') { await D.prepare("UPDATE leads SET etapa='reunion_realizada', actualizado=? WHERE id=? AND etapa IN ('reunion_agendada','contactado','nuevo','pendiente')").bind(now, reu.lead_id).run(); }
     if (reu) await logAct(D, reu.lead_id, 'reunion', 'Reunión marcada como ' + d.estado + '.');
@@ -1653,7 +1668,7 @@ async function capPrivate2(req, env, p, url) {
   if (p === '/api/captacion/admin/backup' && req.method === 'GET') {
     const out = { exportado: now, version: CAP_VERSION, tablas: {} };
     for (const t of ['leads', 'presupuestos', 'facturas', 'cap_actividad', 'cap_reuniones', 'cap_config', 'cap_docs', 'cap_docs_ver', 'cap_campanas', 'cap_creatividades', 'cap_tareas', 'cap_plantillas', 'cap_priv_solicitudes', 'cap_priv_registro']) {
-      try { out.tablas[t] = (await D.prepare(`SELECT * FROM ${t}`).all()).results; } catch (e) { out.tablas[t] = []; }
+      try { out.tablas[t] = (await D.prepare(`SELECT * FROM ${t}${t === 'cap_config' ? " WHERE k<>'gcal'" : ''}`).all()).results; /* sin la clave de Google */ } catch (e) { out.tablas[t] = []; }
     }
     return new Response(JSON.stringify(out), { status: 200, headers: { ...cors(req), 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="salavera-copia-${now.slice(0, 10)}.json"`, 'cache-control': 'no-store' } });
   }
@@ -2040,7 +2055,7 @@ async function privRutas(req, env, p, url) {
     const e = pideMotivo(); if (e) return e;
     if (el.directo && !d.sin_bloqueo) return bad('Confirma que es una prueba, spam o un duplicado para eliminarlo sin bloqueo previo.', 409);
     if (docs.revisar && !d.revisado) return bad('Hay documentos que pueden ser de esta persona y no están enlazados. Revísalos y confírmalo antes de eliminar.', 409);
-    const quedan = await borrarContacto(D, l, docs, el, motivo);
+    const quedan = await borrarContacto(D, env, l, docs, el, motivo);
     return ok({ eliminado: id, facturas_conservadas: quedan });
   }
   return bad('No encontrado', 404);
@@ -2054,7 +2069,8 @@ const CLASES = { prueba: 'Prueba', spam: 'Spam', duplicado: 'Duplicado', otro: '
 const CLASE_BORRABLE = ['prueba', 'spam', 'duplicado'];
 
 // Borra un contacto con su historial. Todo o nada. Lo usan la papelera y Privacidad
-async function borrarContacto(D, l, docs, el, motivo) {
+async function borrarContacto(D, env, l, docs, el, motivo) {
+  motivo += await quitarCitas(D, env, l.id);
   const now = new Date().toISOString(), id = l.id;
   const preDel = docs.presupuestos.filter(x => el.vencido || !x.aceptado).map(x => x.id), facDel = docs.facturas.filter(x => x.estado === 'borrador').map(x => x.id), quedan = docs.facturas.length - facDel.length;
   await D.batch([
@@ -2114,7 +2130,7 @@ async function gestionRutas(req, env, p) {
       if (!l.papelera) throw new Error('Muévelo antes a la papelera');
       const docs = await privDocs(D, l), el = eliminable(l, docs); if (!el.ok) throw new Error(el.error);
       if (await D.prepare("SELECT id FROM cap_priv_solicitudes WHERE lead_id=? AND estado IN ('recibida','en_curso') LIMIT 1").bind(l.id).first()) throw new Error('Tiene una solicitud de privacidad abierta: resuélvela desde Captación › Privacidad');
-      await borrarContacto(D, l, docs, el, 'papelera, ' + (CLASES[l.clase] || 'prueba').toLowerCase());
+      await borrarContacto(D, env, l, docs, el, 'papelera, ' + (CLASES[l.clase] || 'prueba').toLowerCase());
     }
   };
   if (!Object.hasOwn(A, d.accion)) return bad('Acción no válida');
@@ -2128,6 +2144,220 @@ async function gestionRutas(req, env, p) {
     } catch (e) { fallidos.push({ id, nombre: l && !PRIV_ESTADOS[l.priv_estado] ? l.empresa || l.nombre : 'Ref. ' + id, error: e.message }); }
   }
   return ok({ hechos, fallidos });
+}
+
+// ================== CITAS CON GOOGLE CALENDAR ==================
+// El Worker no guarda ninguna contraseña de Google. Habla con un script privado que Daniel crea en su cuenta
+// (panel/google-calendar.gs) mediante una clave propia, y solo a direcciones de script.google.com.
+// Sin conexión, la web sigue mostrando el formulario de siempre («te confirmamos el día y la hora»).
+const AGENDA_DEF = { dias: { 1: [['10:00', '14:00'], ['16:00', '20:00']], 2: [['10:00', '14:00'], ['16:00', '20:00']], 3: [['10:00', '14:00'], ['16:00', '20:00']], 4: [['10:00', '14:00'], ['16:00', '20:00']], 5: [['10:00', '14:00']], 6: [], 7: [] }, duracion: 30, margen: 15, antelacion: 12, horizonte: 21, max_dia: 4, formatos: ['Videollamada', 'Llamada', 'En persona (Madrid)'], lugar: '', pausa: false };
+const FORMATOS_CITA = AGENDA_DEF.formatos;
+const RE_GAS = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,200}\/exec$/;
+const cfgJson = async (D, k) => { try { return JSON.parse((await D.prepare('SELECT v FROM cap_config WHERE k=?').bind(k).first())?.v || 'null'); } catch { return null; } };
+const cfgPut = (D, k, v) => D.prepare('INSERT OR REPLACE INTO cap_config (k,v) VALUES (?,?)').bind(k, JSON.stringify(v)).run();
+const getAgenda = async D => ({ ...AGENDA_DEF, ...(await cfgJson(D, 'agenda') || {}) });
+const fechaLarga = f => new Date(f).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full', timeStyle: 'short' });
+class ErrorGoogle extends Error {}
+
+async function gcal(env, g, body) {
+  if (env.GCAL) return env.GCAL(body); // solo en pruebas y en la copia local
+  if (!g || !RE_GAS.test(g.url || '')) throw new ErrorGoogle('Google Calendar no está conectado');
+  let t; try { t = await (await fetch(g.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, clave: g.clave }), signal: AbortSignal.timeout(20000) })).text(); } catch (e) { throw new ErrorGoogle('Google Calendar no responde. Inténtalo en unos minutos.'); }
+  let j; try { j = JSON.parse(t); } catch { throw new ErrorGoogle('El script de Google no está bien publicado. En «Quién tiene acceso» elige «Cualquier usuario».'); }
+  if (!j.ok) { const e = new ErrorGoogle(j.error || 'Google Calendar ha dado un error'); e.ocupado = !!j.ocupado; throw e; }
+  return j;
+}
+
+// Hora de Madrid → instante real, también con los cambios de hora
+const fmtMad = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const enMadrid = ms => { const o = {}; for (const x of fmtMad.formatToParts(new Date(ms))) o[x.type] = x.value; return { d: `${o.year}-${o.month}-${o.day}`, h: `${o.hour}:${o.minute}` }; };
+function deMadrid(d, h) { const base = Date.parse(`${d}T${h}:00Z`); for (const off of [1, 2]) { const ms = base - off * 36e5, m = enMadrid(ms); if (m.d === d && m.h === h) return ms; } return null; }
+const masDias = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+// Huecos libres: horario de Daniel menos lo que ya tiene en Google y en el panel
+async function huecos(D, env, g, ag, menos = {}) {
+  const ahora = Date.now(), desde = ahora + ag.antelacion * 36e5, hoy = enMadrid(ahora).d, fin = Date.parse(masDias(hoy, ag.horizonte + 1) + 'T00:00:00Z');
+  const oc = (await gcal(env, g, { accion: 'ocupado', desde: new Date(ahora).toISOString(), hasta: new Date(fin).toISOString(), menos: menos.gcal_id || null })).ocupado.map(([a, b]) => [Date.parse(a), Date.parse(b)]);
+  const { results } = await D.prepare("SELECT r.id, r.inicio, r.duracion FROM cap_reuniones r JOIN leads l ON l.id=r.lead_id WHERE r.estado='agendada' AND r.inicio>? AND l.papelera IS NULL").bind(new Date(ahora - 864e5).toISOString()).all();
+  const porDia = {};
+  for (const r of results) { if (r.id === menos.id) continue; const a = Date.parse(r.inicio); oc.push([a, a + (r.duracion || 30) * 6e4]); const k = enMadrid(a).d; porDia[k] = (porDia[k] || 0) + 1; }
+  const out = [], dur = ag.duracion * 6e4, mar = ag.margen * 6e4;
+  for (let i = 0; i <= ag.horizonte; i++) {
+    const d = masDias(hoy, i), sem = new Date(d + 'T12:00:00Z').getUTCDay() || 7, h = [];
+    if ((porDia[d] || 0) >= ag.max_dia) continue;
+    for (const [a, b] of ag.dias[sem] || []) {
+      const A = deMadrid(d, a), Z = deMadrid(d, b); if (A == null || Z == null) continue;
+      for (let s = A; s + dur <= Z; s += dur) if (s >= desde && !oc.some(([x, y]) => s < y + mar && s + dur > x - mar)) h.push(new Date(s).toISOString());
+    }
+    if (h.length) out.push({ d, h });
+  }
+  return out;
+}
+
+const pilaDe = l => l.empresa || String(l.nombre || '').trim().split(/\s+/)[0] || 'Cliente';
+const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+function evento(l, formato, ag) {
+  const tel = String(l.telefono || '').replace(/\D/g, ''), llamada = /^llamada$/i.test(formato), persona = /persona/i.test(formato);
+  return { titulo: `${llamada ? 'Llamada' : persona ? 'Reunión' : 'Videollamada'} · ${pilaDe(l)} y Daniel Salavera`, meet: !llamada && !persona, lugar: persona ? ag.lugar || 'Madrid' : '',
+    descripcion: [`Cita para hablar de tu proyecto (ref. ${l.id}).`, llamada ? `Daniel te llamará al teléfono que indicaste${tel ? ', terminado en ' + tel.slice(-2) : ''}.` : persona ? (ag.lugar ? '' : 'Daniel te confirmará el sitio exacto.') : 'El enlace de la videollamada está en esta invitación.', 'Si no puedes venir o quieres cambiarla: hello@danielsalavera.com o WhatsApp 608 408 012.', 'danielsalavera.com'].filter(Boolean).join('\n') };
+}
+
+// Crea la cita en Google (invitación a la persona) y la guarda en el panel
+async function agendar(D, env, g, ag, l, { inicio, duracion, formato, email, lugar, notas, ih, publico }) {
+  const now = new Date().toISOString(), fin = new Date(Date.parse(inicio) + duracion * 6e4).toISOString();
+  const n = (await D.prepare('SELECT IFNULL(MAX(id),0) n FROM cap_reuniones').first()).n;
+  const ev = evento(l, formato, lugar ? { ...ag, lugar } : ag), id = 'slvr' + (await hex(`${l.id}|${inicio}|${n}|${l.creado}`)).slice(0, 40);
+  const e = await gcal(env, g, { accion: 'crear', id, inicio, fin, email: email || null, nombre: l.nombre, comprobar: !!publico, ...ev });
+  const r = await D.prepare('INSERT INTO cap_reuniones (lead_id,creado,actualizado,inicio,duracion,formato,lugar,notas,estado,gcal_id,gcal_link,meet,invitado,ip_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(l.id, now, now, inicio, duracion, formato, lugar || ev.lugar || null, notas || null, 'agendada', e.id || id, e.link || null, e.meet || null, email || null, ih || null).run();
+  return { id: r.meta.last_row_id, meet: e.meet || null };
+}
+async function trasAgendar(D, l, inicio, formato, txt) {
+  const now = new Date().toISOString();
+  await D.prepare("UPDATE cap_reuniones SET estado='atendida', actualizado=? WHERE lead_id=? AND estado='solicitada'").bind(now, l.id).run();
+  await D.prepare("UPDATE leads SET etapa='reunion_agendada', estado='contactado', actualizado=? WHERE id=? AND IFNULL(etapa,'') IN ('','nuevo','pendiente','contactado','seguimiento')").bind(now, l.id).run();
+  await logAct(D, l.id, 'reunion', `${txt} el ${fechaLarga(inicio)} (${formato}).`);
+}
+// Quita de Google las citas de un contacto que se elimina. Si Google falla, no bloquea la eliminación
+async function quitarCitas(D, env, id) {
+  const { results } = await D.prepare('SELECT gcal_id, inicio FROM cap_reuniones WHERE lead_id=? AND gcal_id IS NOT NULL').bind(id).all(); if (!results.length) return '';
+  const g = await cfgJson(D, 'gcal'); let mal = 0;
+  for (const r of results) try { await gcal(env, g, { accion: 'cancelar', id: r.gcal_id, avisar: Date.parse(r.inicio) > Date.now() }); } catch { mal++; }
+  return mal ? ` ${mal} cita(s) no se han podido quitar de Google Calendar: bórralas a mano.` : '';
+}
+
+// ---------- Público ----------
+async function agendaPublica(req, env, p) {
+  if (p !== '/api/captacion/huecos' && p !== '/api/captacion/reserva') return null;
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+  const out = (o, s = 200) => json(o, s, { ...cors(req), 'cache-control': 'no-store' }), bad = (e, s = 400, x = {}) => out({ ok: false, error: e, ...x }, s);
+  if (req.method !== 'POST') return bad('Método no válido', 405);
+  const d = await bodyJson(req); if (!d) return bad('Datos no válidos');
+  const D = await cap2db(env), g = await cfgJson(D, 'gcal'), ag = await getAgenda(D);
+  const activo = !!(env.GCAL || (g && g.url && g.cuenta)) && !ag.pausa;
+
+  // Quién reserva: por su enlace privado, por el envío que acaba de hacer o desde /reservar
+  const tk = clip(d.t, 40), idem = clip(d.idem, 60), conocido = !!(tk || idem); let l = null;
+  if (/^[a-f0-9]{32}$/.test(tk)) l = await D.prepare('SELECT * FROM leads WHERE diag_token=?').bind(tk).first();
+  else if (/^[a-z0-9-]{16,60}$/i.test(idem)) l = await D.prepare("SELECT * FROM leads WHERE idem=? OR (','||IFNULL(idem_prev,'')||',') LIKE ?").bind(idem, '%,' + idem + ',%').first();
+  if (l && (l.priv_estado || l.papelera)) l = null;
+  if (conocido && !l) return bad('No encontramos tu solicitud', 404);
+  const cita = l && await D.prepare("SELECT * FROM cap_reuniones WHERE lead_id=? AND estado='agendada' AND inicio>? ORDER BY inicio LIMIT 1").bind(l.id, new Date().toISOString()).first();
+  const vista = c => c && { inicio: c.inicio, duracion: c.duracion, formato: c.formato, meet: c.meet || null, lugar: c.lugar || null };
+  const formatos = ag.formatos.filter(f => !/^llamada$/i.test(f) || !conocido || telValido(l.telefono));
+
+  if (p === '/api/captacion/huecos') {
+    if (!activo) return out({ ok: true, activo: false });
+    if (d.solo_estado) return out({ ok: true, activo: true });
+    try {
+      const [u, dom] = String(l?.email || '').split('@');
+      return out({ ok: true, activo: true, duracion: ag.duracion, formatos, dias: await huecos(D, env, g, ag, cita || {}), cita: vista(cita), email: dom ? u.slice(0, 1) + '•••@' + dom : null });
+    } catch (e) { return out({ ok: true, activo: false, motivo: 'google' }); }
+  }
+
+  // Reservar, cambiar o cancelar
+  if (d.web_hp) return out({ ok: true });
+  if (!activo) return bad('Ahora mismo no se puede reservar aquí. Escríbenos por WhatsApp.', 409);
+  const ih = await ipHash(req, env), hora = new Date(Date.now() - 36e5).toISOString();
+  if (((await D.prepare('SELECT COUNT(*) n FROM cap_reuniones WHERE ip_hash=? AND actualizado>?').bind(ih, hora).first())?.n || 0) >= 5) return bad('Has hecho varias reservas seguidas. Escríbenos por WhatsApp y lo vemos.', 429);
+  try {
+    if (d.cancelar) {
+      if (!cita) return bad('No hay ninguna cita que cancelar', 404);
+      if (cita.gcal_id) await gcal(env, g, { accion: 'cancelar', id: cita.gcal_id, avisar: true });
+      await D.prepare("UPDATE cap_reuniones SET estado='cancelada', ip_hash=?, actualizado=? WHERE id=?").bind(ih, new Date().toISOString(), cita.id).run();
+      await logAct(D, l.id, 'reunion', `Ha cancelado desde la web la cita del ${fechaLarga(cita.inicio)}.`);
+      return out({ ok: true, cancelada: true });
+    }
+    const formato = clip(d.formato, 40), email = clip(d.email, 160).toLowerCase() || (l && l.email) || '';
+    if (!ag.formatos.includes(formato)) return bad('Elige cómo quieres que hablemos');
+    if (!okEmail(email)) return bad('Escribe tu correo para enviarte la invitación');
+    const ini = Date.parse(d.inicio); if (isNaN(ini)) return bad('Elige un hueco');
+    const inicio = new Date(ini).toISOString();
+    if (!conocido) {
+      const c = { nombre: clip(d.nombre, 120), telefono: clip(d.telefono, 40), mensaje: clip(d.mensaje, 4000) };
+      if (!c.nombre) return bad('Escribe tu nombre');
+      if (c.telefono && !telValido(c.telefono)) return bad('Revisa el teléfono');
+      if (/^llamada$/i.test(formato) && !c.telefono) return bad('Para una llamada necesitamos tu teléfono');
+      if (!d.consent_privacidad) return bad('Falta aceptar la política de privacidad');
+      if (+d.t_ms && +d.t_ms < 3000) return bad('Envío demasiado rápido. Inténtalo de nuevo.', 429);
+      l = { nueva: true, email, ...c };
+    } else if (/^llamada$/i.test(formato) && !telValido(l.telefono)) return bad('Para una llamada necesitamos tu teléfono');
+    const libres = (await huecos(D, env, g, ag, cita || {})).flatMap(x => x.h);
+    if (!libres.includes(inicio)) return bad('Ese hueco se acaba de ocupar. Elige otro.', 409, { ocupado: true });
+    const now = new Date().toISOString();
+    if (cita && cita.gcal_id) { // cambiar la que ya tiene
+      const e = await gcal(env, g, { accion: 'mover', id: cita.gcal_id, inicio, fin: new Date(ini + ag.duracion * 6e4).toISOString(), email, comprobar: true, ...evento(l, formato, ag) });
+      await D.prepare('UPDATE cap_reuniones SET inicio=?, duracion=?, formato=?, lugar=?, meet=?, invitado=?, respuesta=NULL, ip_hash=?, actualizado=? WHERE id=?').bind(inicio, ag.duracion, formato, evento(l, formato, ag).lugar || null, e.meet || null, email, ih, now, cita.id).run();
+      await trasAgendar(D, l, inicio, formato, 'Ha cambiado su cita desde la web:');
+      return out({ ok: true, cita: { inicio, duracion: ag.duracion, formato, meet: e.meet || null }, email });
+    }
+    if (l.nueva) {
+      // Si ya escribió antes con ese correo, la cita va a su ficha. No se le devuelve ningún dato de ella
+      const ya = await D.prepare('SELECT * FROM leads WHERE lower(email)=? AND priv_estado IS NULL AND papelera IS NULL AND IFNULL(archivado,0)=0 ORDER BY id DESC LIMIT 1').bind(email).first();
+      if (ya && await D.prepare("SELECT id FROM cap_reuniones WHERE lead_id=? AND estado='agendada' AND inicio>?").bind(ya.id, now).first()) return bad('Con ese correo ya hay una cita pendiente. Mira la invitación en tu correo o escríbenos por WhatsApp.', 409);
+      if (ya) { if (l.telefono && !ya.telefono) { await D.prepare('UPDATE leads SET telefono=? WHERE id=?').bind(l.telefono, ya.id).run(); } if (l.mensaje) await logAct(D, ya.id, 'nota', 'Al reservar ha escrito: ' + l.mensaje); l = { ...ya, telefono: ya.telefono || l.telefono }; }
+      else {
+        const a = { creado: now, actualizado: now, nombre: l.nombre, email, telefono: l.telefono, tipo: 'Cita', mensaje: l.mensaje || 'Ha reservado una cita desde la web.', canal: 'reserva', origen: 'reservar', estado: 'nuevo', etapa: 'nuevo', notas: '', ip_hash: ih, consent_privacidad: 1 }, ks = Object.keys(a);
+        const r = await D.prepare(`INSERT INTO leads (${ks.join(',')}) VALUES (${ks.map(() => '?').join(',')})`).bind(...ks.map(k => a[k])).run();
+        l = { ...a, id: r.meta.last_row_id, creada: true };
+        await logAct(D, l.id, 'alta', 'Contacto creado al reservar una cita desde la web.');
+      }
+    } else if (!l.email) await D.prepare('UPDATE leads SET email=? WHERE id=?').bind(email, l.id).run();
+    let c; try { c = await agendar(D, env, g, ag, l, { inicio, duracion: ag.duracion, formato, email, ih, publico: true }); }
+    catch (e) { if (l.creada) { await logAct(D, l.id, 'reunion', `Quería una cita el ${fechaLarga(inicio)} (${formato}), pero no se ha podido crear en Google Calendar.`); } throw e; }
+    await trasAgendar(D, l, inicio, formato, 'Ha reservado una cita desde la web para');
+    return out({ ok: true, cita: { inicio, duracion: ag.duracion, formato, meet: c.meet }, email });
+  } catch (e) {
+    if (!(e instanceof ErrorGoogle)) throw e;
+    return e.ocupado ? bad('Ese hueco se acaba de ocupar. Elige otro.', 409, { ocupado: true }) : bad('No se ha podido reservar ahora mismo. Escríbenos por WhatsApp y lo cerramos ahí.', 502);
+  }
+}
+
+// ---------- Panel ----------
+async function agendaRutas(req, env, p) {
+  if (!p.startsWith('/api/captacion/admin/calendario')) return null;
+  const D = await cap2db(env), ok = o => json({ ok: true, ...o }, 200, { ...cors(req), 'cache-control': 'no-store' }), bad = (e, s = 400) => json({ ok: false, error: e }, s, cors(req));
+  let g = await cfgJson(D, 'gcal') || {}; if (env.GCAL) g = { clave: 'simulada', cuenta: 'Calendario simulado (copia de prueba)' };
+  if (p.endsWith('/calendario') && req.method === 'GET') {
+    if (!g.clave) { g = { clave: [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('') }; await cfgPut(D, 'gcal', g); }
+    return ok({ conectado: !!g.cuenta, cuenta: g.cuenta || null, clave: g.cuenta ? null : g.clave, agenda: await getAgenda(D) });
+  }
+  if (p.endsWith('/calendario') && req.method === 'DELETE') { await D.prepare("DELETE FROM cap_config WHERE k='gcal'").run(); return ok({}); }
+  if (p.endsWith('/calendario/conectar') && req.method === 'POST') {
+    const d = await bodyJson(req), url = clip(d && d.url, 400); if (!RE_GAS.test(url)) return bad('Pega la dirección que te da Google. Empieza por https://script.google.com/macros/s/ y acaba en /exec');
+    try { const j = await gcal(env, { ...g, url }, { accion: 'probar' }); await cfgPut(D, 'gcal', { ...g, url, cuenta: clip(j.cuenta, 160), desde: new Date().toISOString() }); return ok({ cuenta: j.cuenta }); } catch (e) { if (e instanceof ErrorGoogle) return bad(e.message, 502); throw e; }
+  }
+  if (p.endsWith('/calendario/agenda') && req.method === 'PUT') {
+    const d = await bodyJson(req); if (!d) return bad('Datos no válidos');
+    const H = /^([01]\d|2[0-3]):[0-5]\d$/, N = (v, a, b, x) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : x; }, dias = {};
+    for (let i = 1; i <= 7; i++) {
+      const t = Array.isArray(d.dias?.[i]) ? d.dias[i].slice(0, 3) : [];
+      for (const x of t) if (!Array.isArray(x) || !H.test(x[0]) || !H.test(x[1]) || x[0] >= x[1]) return bad('Revisa los horarios: la hora de fin tiene que ser posterior a la de inicio');
+      dias[i] = t.map(x => [x[0], x[1]]).sort((a, b) => a[0] < b[0] ? -1 : 1); if (dias[i].some((x, k) => k && x[0] < dias[i][k - 1][1])) return bad('Hay dos tramos del mismo día que se pisan');
+    }
+    const formatos = FORMATOS_CITA.filter(f => (d.formatos || []).includes(f)); if (!formatos.length) return bad('Deja al menos un tipo de cita');
+    const a = { dias, duracion: N(d.duracion, 15, 120, 30), margen: N(d.margen, 0, 120, 15), antelacion: N(d.antelacion, 0, 168, 12), horizonte: N(d.horizonte, 3, 60, 21), max_dia: N(d.max_dia, 1, 20, 4), formatos, lugar: clip(d.lugar, 200), pausa: !!d.pausa };
+    await cfgPut(D, 'agenda', a); return ok({ agenda: a });
+  }
+  // Trae los cambios hechos en Google: citas movidas, canceladas o respondidas
+  if (p.endsWith('/calendario/sincronizar') && req.method === 'POST') {
+    if (!g.cuenta) return ok({ cambios: 0 });
+    const { results } = await D.prepare("SELECT * FROM cap_reuniones WHERE gcal_id IS NOT NULL AND estado='agendada' AND inicio>? ORDER BY inicio LIMIT 40").bind(new Date(Date.now() - 864e5).toISOString()).all();
+    if (!results.length) return ok({ cambios: 0 });
+    let j; try { j = await gcal(env, g, { accion: 'estado', ids: results.map(r => r.gcal_id) }); } catch (e) { if (e instanceof ErrorGoogle) return bad(e.message, 502); throw e; }
+    let cambios = 0; const now = new Date().toISOString();
+    for (const r of results) {
+      const e = j.citas[r.gcal_id]; if (!e) continue;
+      if (e.cancelada) { await D.prepare("UPDATE cap_reuniones SET estado='cancelada', actualizado=? WHERE id=?").bind(now, r.id).run(); await logAct(D, r.lead_id, 'reunion', 'Cita cancelada en Google Calendar.'); cambios++; continue; }
+      const ini = new Date(e.inicio).toISOString(), dur = Math.round((Date.parse(e.fin) - Date.parse(e.inicio)) / 6e4), resp = e.respuesta || null;
+      if (ini === r.inicio && dur === r.duracion && resp === (r.respuesta || null)) continue;
+      await D.prepare('UPDATE cap_reuniones SET inicio=?, duracion=?, respuesta=?, actualizado=? WHERE id=?').bind(ini, dur, resp, now, r.id).run(); cambios++;
+      if (ini !== r.inicio) await logAct(D, r.lead_id, 'reunion', `Cita movida en Google Calendar al ${fechaLarga(ini)}.`);
+      else if (resp !== (r.respuesta || null) && resp && resp !== 'needsAction') await logAct(D, r.lead_id, 'reunion', { accepted: 'Ha aceptado la invitación.', declined: 'Ha rechazado la invitación.', tentative: 'Ha respondido «quizás» a la invitación.' }[resp] || 'Ha respondido a la invitación.');
+    }
+    return ok({ cambios });
+  }
+  return bad('No encontrado', 404);
 }
 
 const SEAL = `<svg viewBox="-240 -150 480 300" aria-hidden="true"><ellipse rx="229" ry="139" fill="none" stroke="#AA4A36" stroke-width="22"/><path fill="#AA4A36" fill-rule="evenodd" d="M-100.00,-20.53 L-126.41,-20.53 L-126.41,-44.10 C-126.41,-57.79 -130.92,-64.63 -138.00,-64.63 C-145.08,-64.63 -149.59,-57.79 -149.59,-44.10 L-149.59,-33.45 C-149.59,-23.57 -145.08,-19.01 -135.42,-15.97 C-113.53,-9.12 -100.00,3.04 -100.00,34.21 L-100.00,41.82 C-100.00,74.51 -116.10,92.00 -138.00,92.00 C-159.90,92.00 -176.00,74.51 -176.00,41.82 L-176.00,20.53 L-149.59,20.53 L-149.59,44.10 C-149.59,57.79 -145.08,64.63 -138.00,64.63 C-130.92,64.63 -126.41,57.79 -126.41,44.10 L-126.41,33.45 C-126.41,23.57 -130.92,19.01 -140.58,15.97 C-162.47,9.12 -176.00,-3.04 -176.00,-34.21 L-176.00,-41.82 C-176.00,-74.51 -159.90,-92.00 -138.00,-92.00 C-116.10,-92.00 -100.00,-74.51 -100.00,-41.82 Z M-78,104 L-78,-104 L-51,-109 L-51,73 L-16,75 L-16,112 Z M19,112 L-2,-112 L26,-111 L38,74 L43,74 L55,-108 L83,-103 L62,107 Z M102,99 L102,-99 C146,-84 175,-66 175,-33 L175,-14 C175,0 170,11 160,19 L177,63 L148,81 L135,28 L129,29 L129,90 Z M129,-1 L134,-1 C143,-1 148,-6 148,-15 L148,-42 C148,-52 142,-58 129,-60 Z"/></svg>`;

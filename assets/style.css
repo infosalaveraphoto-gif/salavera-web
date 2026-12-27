@@ -687,3 +687,10 @@ html.intro #intro{display:block;position:fixed;inset:0;z-index:9999;background:#
 .vidcta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 28px;margin-top:22px;padding:20px 24px;border:1px solid var(--line);border-radius:14px;background:rgba(232,220,197,.05)}
 .vidcta p{margin:0;max-width:58ch;color:var(--soft)}.vidcta p b{color:var(--marfil)}
 .vidcta .ctas{display:flex;flex-wrap:wrap;gap:10px}
+
+/* Cabecera: reservar + hablemos */
+.navbt{display:flex;gap:8px;align-items:center}.nav .btn{white-space:nowrap}
+@media(min-width:901px) and (max-width:1120px){.nav{gap:13px}.nav a{font-size:14px}.nav .btn{padding:0 13px}}
+@media(max-width:900px){.navbt{flex-wrap:wrap;margin-top:12px}.navbt .btn{margin-top:0}}
+@media(min-width:901px){.nav a{white-space:nowrap}}
+@media(min-width:901px) and (max-width:1040px){.nav{gap:11px}.nx{display:none}}

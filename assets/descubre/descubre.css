@@ -229,3 +229,4 @@ body.qz-finished .dsc-qwrap{position:static}
 @media(max-width:560px){.ag-fmt{grid-template-columns:minmax(0,1fr)}.ag-fmt span{padding:10px 14px}}
 .ag h3,.qz-result .ag h3,.dgp .ag h3{font-size:24px;line-height:1.15;letter-spacing:0;text-transform:none;color:var(--marfil);margin:0 0 8px}
 .ag .link{background:none;border:0;padding:6px 2px;font:inherit;font-weight:700;color:var(--kraft);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ag-dias{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
